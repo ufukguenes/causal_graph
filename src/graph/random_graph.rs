@@ -10,6 +10,14 @@ use crate::{
 
 pub struct RandomCausalGraph;
 
+// todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
+// todo: root nodes are all trends over time, this makes nodes highly correlated (time is effectively a hidden confounder of all nodes)
+// todo: each parent adds noise to the child, so the later children have larger noise
+// todo: the models (linear and polynomial) have fixed possible parameters, maybe we want to allow sampling from a customizable range
+// todo: random polynomials might produce NaN and inf. x < 0 with fractional exponent -> NaN, x = 0 with exponent < 0
+// todo: the values grow rapidly with later children, its easy to rank nodes based on how large the numbers get. maybe rescale/ standardize each nodes value? but i also want to make sure a method applied on the graph must handle normalization itself
+// todo: currently it is not guaranteed that hidden nodes get children
+// todo all effects are only depended on the current time step, maybe we want a window that is adjustable per variable?
 impl RandomCausalGraph {
     pub fn generate_graph<
         R: RngExt,
