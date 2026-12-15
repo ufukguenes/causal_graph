@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "random_causal_graph"
+name = "causal_graph"
 version = "0.1.0"
