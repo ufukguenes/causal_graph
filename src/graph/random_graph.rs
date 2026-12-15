@@ -1,5 +1,5 @@
 use petgraph::graph::NodeIndex;
-use rand::{RngExt, seq::SliceRandom};
+use rand::{RngExt, seq::IndexedRandom};
 
 use crate::{
     graph::{CausalGraph, graph_config::CausalGraphConfig, graph_trait::GenerateGraph},
@@ -46,12 +46,18 @@ impl RandomCausalGraph {
             let _index = graph.0.add_node(new_node);
         }
 
+        let node_indices: Vec<_> = graph.0.node_indices().collect();
         for i in 0..config.number_of_combined_nodes {
-            let parents = Self::sample_random_parents(&graph, config);
+            let parents = Self::sample_random_parents(&node_indices, config);
+
+            let parents_with_weights: Vec<_> = parents
+                .iter()
+                .map(|i| (i, graph.0.node_weight(*i).unwrap()))
+                .collect();
 
             let (new_node, new_edges) = Self::new_combined_node::<CombinedModel>(
                 &format!("combined_{}", i),
-                &parents,
+                &parents_with_weights,
                 config,
             );
             let new_idx = graph.0.add_node(new_node);
@@ -77,7 +83,7 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
 
     fn new_combined_node<M: Model>(
         name: &str,
-        parents: &[(NodeIndex, &RandomVariable)],
+        parents: &[(&NodeIndex, &RandomVariable)],
         config: &mut CausalGraphConfig<R>,
     ) -> (RandomVariable, Vec<(NodeIndex, Influence)>) {
         // todo currently this is a linear combination of other models, make more general
@@ -99,7 +105,7 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
         let mut edges_from_parents = Vec::default();
         for (i, _m) in models.iter().enumerate() {
             let edge = Influence {}; // todo populate
-            edges_from_parents.push((parents[i].0, edge));
+            edges_from_parents.push((*parents[i].0, edge));
         }
 
         (RandomVariable::new(name, data), edges_from_parents)
@@ -113,23 +119,15 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
         Self::new_initial_node::<M>(name, config)
     }
 
-    fn sample_random_parents<'a>(
-        graph: &'a CausalGraph,
+    fn sample_random_parents(
+        node_idxs: &[NodeIndex],
         config: &mut CausalGraphConfig<R>,
-    ) -> Vec<(NodeIndex, &'a RandomVariable)> {
-        let mut parents = Vec::default();
+    ) -> Vec<NodeIndex> {
         let num_parents = config.rng.random_range(1..=config.max_number_of_parents);
 
-        let mut idxs = (0..graph.0.node_count()).collect::<Vec<usize>>();
-        idxs.shuffle(&mut config.rng);
-
-        let parent_idxs = idxs.iter().take(num_parents);
-
-        for i in parent_idxs {
-            let p = graph.0.node_weight(NodeIndex::new(*i)).unwrap();
-            parents.push((NodeIndex::new(*i), p));
-        }
-
-        parents
+        node_idxs
+            .sample(&mut config.rng, num_parents)
+            .copied()
+            .collect()
     }
 }
