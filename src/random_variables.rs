@@ -37,6 +37,19 @@ impl RandomVariable {
     pub fn get_data(&self) -> &Vec<f32> {
         &self.data
     }
+
+    pub fn calculate_mean_std_dev(&self) -> (f32, f32) {
+        let mean: f32 = self.data.iter().sum::<f32>() / self.data.len() as f32;
+        let var: f32 = self
+            .data
+            .iter()
+            .map(|v: &f32| (v - mean).powf(2.0))
+            .sum::<f32>()
+            / self.data.len() as f32;
+        let std_dev: f32 = var.sqrt().max(1e-8);
+
+        (mean, std_dev)
+    }
 }
 
 impl Debug for RandomVariable {
