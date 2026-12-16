@@ -24,6 +24,8 @@ mod tests {
             number_of_hidden_confounders: 2,
             max_number_of_parents: 2,
             time_steps: 10,
+            min_time_delay: 1,
+            max_time_delay: 5,
             rng: StdRng::seed_from_u64(42),
         };
         RandomCausalGraph::generate_graph::<_, LinearModel, LinearModel, LinearModel>(&mut config)

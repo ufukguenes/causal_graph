@@ -1,7 +1,10 @@
 use std::fmt::Debug;
 
-use rand::{Rng, RngExt, distr::Distribution};
+use rand::{Rng, distr::Distribution};
 
+// todo: also add the model the variable, so that we can recalculate for interventions, and get the gradient,
+// then we also need to keep the actual parents in the node, or make them accessible, and not calculate all values at the beginning but lazy
+// todo: maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 pub struct RandomVariable {
     name: String,
     data: Vec<f32>,

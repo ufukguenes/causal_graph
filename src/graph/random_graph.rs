@@ -12,11 +12,12 @@ use crate::{
 pub struct RandomCausalGraph;
 
 // todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
-// todo: each parent adds noise to the child, so the later children have larger noise
 // todo: the models (linear and polynomial) and random variables have fixed possible parameters, maybe we want to allow sampling from a customizable range
 // todo: the values grow rapidly with later children, its easy to rank nodes based on how large the numbers get. maybe rescale/ standardize each nodes value? but i also want to make sure a method applied on the graph must handle normalization itself
 // todo: currently it is not guaranteed that hidden nodes get children
 // todo: all effects are only depended on the a specific time step, maybe we want a window that is adjustable per variable? but we do have time delay for now
+// todo: child variables with time_delay have 0 values at the beginning, so maybe we need intrinsic data drawn from a distribution, or we remove those values?
+// todo: add hidden_flag to nodes, and provide a export for other applications that only gets observable nodes + edges and one for only observable nodes (which removes all knowledge about the graph structure and also the models used to predict)
 impl RandomCausalGraph {
     pub fn generate_graph<
         R: RngExt,
@@ -91,9 +92,21 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
 
         let mut data = Vec::default();
 
+        if config.min_time_delay >= config.time_steps
+            || config.max_time_delay >= config.time_steps
+            || config.min_time_delay > config.max_time_delay
+        {
+            // todo this check should be part of the config
+
+            panic!(
+                "minimum or maximum time delay to large for selected time_steps: {}, min_time_delay: {}, max_time_delay {}",
+                config.time_steps, config.min_time_delay, config.max_time_delay
+            )
+        }
+
         let time_step_delay = (0..parents.len())
             .map(|_| {
-                (1..config.time_steps - 1)
+                (config.min_time_delay..=config.max_time_delay)
                     .sample_single(&mut config.rng)
                     .unwrap()
             })

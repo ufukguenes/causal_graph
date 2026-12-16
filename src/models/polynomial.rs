@@ -1,5 +1,7 @@
 use crate::models::model_trait::Model;
 use rand::RngExt;
+
+// todo: these can explode if exponents get large, especially for children deep in the graph, maybe normalize the inputs? and later rescale with affine transformation?
 pub struct Polynomial {
     parameters: Vec<f32>,
     exponents: Vec<f32>,

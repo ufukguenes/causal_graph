@@ -7,6 +7,6 @@ pub struct CausalGraphConfig<R: Rng> {
     pub max_number_of_parents: usize,
     pub time_steps: usize, // todo we dont necessarily want time steps/ time series data
     pub min_time_delay: usize,
-    pub max_time_delay: usize, // todo use these
+    pub max_time_delay: usize,
     pub rng: R,
 }
