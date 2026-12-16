@@ -110,16 +110,17 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
             data.push(value);
         }
 
-        println!("delay {:?}, data: {:?}", time_step_delay, data);
-
         let mut edges_from_parents = Vec::default();
         for (i, _) in parents.iter().enumerate() {
             let edge = Influence::new(time_step_delay[i]);
             edges_from_parents.push((*parents[i].0, edge));
         }
 
+        let std_dev = (0.1..5.0).sample_single(&mut config.rng).unwrap();
+        let noise_distribution = Normal::new(0.0, std_dev).unwrap();
+
         (
-            RandomVariable::new_from_data(name, data),
+            RandomVariable::new_from_data(name, data, noise_distribution, &mut config.rng),
             edges_from_parents,
         )
     }

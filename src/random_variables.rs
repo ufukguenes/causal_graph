@@ -1,15 +1,28 @@
 use std::fmt::Debug;
 
-use rand::{Rng, distr::Distribution};
+use rand::{Rng, RngExt, distr::Distribution};
 
 pub struct RandomVariable {
     name: String,
     data: Vec<f32>,
-    // make more general
+    // todo: make more general
 }
 
 impl RandomVariable {
-    pub fn new_from_data(name: &str, data: Vec<f32>) -> Self {
+    pub fn new_from_data<D: Distribution<f32>, R: Rng>(
+        name: &str,
+        data: Vec<f32>,
+        noise_distribution: D,
+        rng: &mut R,
+    ) -> Self {
+        let noise = noise_distribution.sample_iter(rng);
+
+        let mut noise_data = Vec::default();
+
+        for (value, noise) in data.iter().zip(noise) {
+            noise_data.push(value + noise);
+        }
+
         RandomVariable {
             name: name.to_string(),
             data,
