@@ -6,6 +6,7 @@ pub struct RandomVariable {
     name: String,
     data: Vec<f32>,
     // todo: make more general
+    // todo add intrinsic data, which is the only part that can later be acted on/ changed/ intervened
 }
 
 impl RandomVariable {
