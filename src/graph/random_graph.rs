@@ -46,8 +46,8 @@ impl RandomCausalGraph {
             let _index = graph.0.add_node(new_node);
         }
 
-        let node_indices: Vec<_> = graph.0.node_indices().collect();
         for i in 0..config.number_of_combined_nodes {
+            let node_indices: Vec<_> = graph.0.node_indices().collect();
             let parents = Self::sample_random_parents(&node_indices, config);
 
             let parents_with_weights: Vec<_> = parents
