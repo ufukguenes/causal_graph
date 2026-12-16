@@ -25,7 +25,7 @@ impl Model for Polynomial {
             .map(|_| rng.random_range(-10.0..10.0))
             .collect();
         let exponents: Vec<f32> = (0..num_parameters)
-            .map(|_| rng.random_range(-10.0..10.0))
+            .map(|_| rng.random_range::<i32, _>(1..10) as f32)
             .collect();
 
         let derivative = Self::get_derivative(&parameters, &exponents);
