@@ -91,25 +91,30 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
 
         let mut data = Vec::default();
 
-        // todo currently all edges share the same delay, but we might some effects to kick in later
-        let time_step_delay = (1..config.time_steps - 1)
-            .sample_single(&mut config.rng)
-            .unwrap();
+        let time_step_delay = (0..parents.len())
+            .map(|_| {
+                (1..config.time_steps - 1)
+                    .sample_single(&mut config.rng)
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
 
         for t in 0..config.time_steps {
             let mut value = 0.0;
-            if t >= time_step_delay {
-                for (i, p) in parents.iter().enumerate() {
-                    value += models[i].apply(p.1.get_data()[t - time_step_delay]);
+            for (i, p) in parents.iter().enumerate() {
+                let delay_for_parent = time_step_delay[i];
+                if t >= delay_for_parent {
+                    value += models[i].apply(p.1.get_data()[t - delay_for_parent]);
                 }
             }
             data.push(value);
         }
-        println!("{}: {:?}", time_step_delay, data);
+
+        println!("delay {:?}, data: {:?}", time_step_delay, data);
 
         let mut edges_from_parents = Vec::default();
-        for (i, _m) in models.iter().enumerate() {
-            let edge = Influence::new(time_step_delay);
+        for (i, _) in parents.iter().enumerate() {
+            let edge = Influence::new(time_step_delay[i]);
             edges_from_parents.push((*parents[i].0, edge));
         }
 

@@ -6,7 +6,6 @@ pub struct RandomVariable {
     name: String,
     data: Vec<f32>,
     // make more general
-    //todo add an intrinsical data, which is used together with the parents to calculate the output (use time delay for parents)
 }
 
 impl RandomVariable {
