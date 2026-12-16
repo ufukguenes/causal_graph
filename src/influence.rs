@@ -1,2 +1,17 @@
-#[derive(Debug)]
-pub struct Influence {}
+use std::fmt::Debug;
+
+pub struct Influence {
+    time_step_delay: usize,
+}
+
+impl Influence {
+    pub fn new(time_step_delay: usize) -> Self {
+        Influence { time_step_delay }
+    }
+}
+
+impl Debug for Influence {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.time_step_delay)
+    }
+}

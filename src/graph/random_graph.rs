@@ -1,5 +1,6 @@
 use petgraph::graph::NodeIndex;
 use rand::{RngExt, seq::IndexedRandom};
+use rand_distr::{Normal, uniform::SampleRange};
 
 use crate::{
     graph::{CausalGraph, graph_config::CausalGraphConfig, graph_trait::GenerateGraph},
@@ -73,12 +74,10 @@ impl RandomCausalGraph {
 
 impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
     fn new_initial_node<M: Model>(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable {
-        let model = M::new_random(&mut config.rng);
-        let data = (0..config.time_steps)
-            .map(|x| model.apply(x as f32))
-            .collect();
-
-        RandomVariable::new(name, data)
+        let mean = (-10.0..10.0).sample_single(&mut config.rng).unwrap();
+        let std_dev = (0.1..5.0).sample_single(&mut config.rng).unwrap();
+        let distr = Normal::new(mean, std_dev).unwrap();
+        RandomVariable::new_from_distribution(name, distr, config.time_steps, &mut config.rng)
     }
 
     fn new_combined_node<M: Model>(
@@ -94,21 +93,32 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
 
         let mut data = Vec::default();
 
+        // todo currently all edges share the same delay, but we might some effects to kick in later
+        let time_step_delay = (1..config.time_steps - 1)
+            .sample_single(&mut config.rng)
+            .unwrap();
+
         for t in 0..config.time_steps {
             let mut value = 0.0;
-            for (i, p) in parents.iter().enumerate() {
-                value += models[i].apply(p.1.get_data()[t]);
+            if t >= time_step_delay {
+                for (i, p) in parents.iter().enumerate() {
+                    value += models[i].apply(p.1.get_data()[t - time_step_delay]);
+                }
             }
             data.push(value);
         }
+        println!("{}: {:?}", time_step_delay, data);
 
         let mut edges_from_parents = Vec::default();
         for (i, _m) in models.iter().enumerate() {
-            let edge = Influence {}; // todo populate
+            let edge = Influence::new(time_step_delay);
             edges_from_parents.push((*parents[i].0, edge));
         }
 
-        (RandomVariable::new(name, data), edges_from_parents)
+        (
+            RandomVariable::new_from_data(name, data),
+            edges_from_parents,
+        )
     }
 
     fn new_hidden_confounder_node<M: Model>(

@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 petgraph = "0.8.3"
 rand = { version = "0.10.5", features = ["chacha"] }
+rand_distr = "0.6.0"
 
 [profile.dev]
 opt-level = 1
