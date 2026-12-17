@@ -10,6 +10,8 @@ use crate::models::model_trait::Model;
 pub struct RandomVariable {
     name: String,
     intrinsic_data: Vec<f32>,
+    intrinsic_mean: f32,
+    intrinsic_std_dev: f32,
     extrinsic_data: Vec<f32>,
 
     // takes the intrinsic data, and the data of the parents to generate the output (if parents change this needs to change as well)
@@ -25,10 +27,13 @@ impl RandomVariable {
         rng: &mut R,
     ) -> Self {
         let intrinsic_data: Vec<f32> = distr.sample_iter(rng).take(num_samples).collect();
+        let (mean, std_dev) = Self::calculate_mean_std_dev(&intrinsic_data);
         RandomVariable {
             name: name.to_string(),
             intrinsic_data: intrinsic_data.clone(),
             extrinsic_data: intrinsic_data,
+            intrinsic_mean: mean,
+            intrinsic_std_dev: std_dev,
             model: None,
         }
     }
@@ -37,6 +42,7 @@ impl RandomVariable {
         &self.name
     }
 
+    /// normalizes and rescales the extrinsic data to have the same mean and std_dev as the intrinsic_data
     pub fn update_model_and_recalculate_extrinsic_data<M: Model>(
         &mut self,
         new_model: M,
@@ -45,6 +51,20 @@ impl RandomVariable {
     ) {
         self.update_model(new_model);
         self.recalculate_extrinsic_data(parents, time_delays_per_parent);
+        self.rescale();
+    }
+
+    fn rescale(&mut self) {
+        let (mean, std_dev) = Self::calculate_mean_std_dev(&self.extrinsic_data);
+
+        let mut normalized_extrinsic = Vec::default();
+        let affine_transform = |x: f32| self.intrinsic_std_dev * x + self.intrinsic_mean;
+        for x in &self.extrinsic_data {
+            let new_val = (x - mean) / std_dev;
+            normalized_extrinsic.push(affine_transform(new_val));
+        }
+
+        self.extrinsic_data = normalized_extrinsic;
     }
 
     fn update_model<M: Model>(&mut self, new_model: M) {
@@ -61,7 +81,7 @@ impl RandomVariable {
             "parents do not have the same length"
         );
 
-        match &self.model {
+        let new_data = match &self.model {
             Some(m) => {
                 // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
                 let mut extrinsic_data = Vec::default();
@@ -78,6 +98,7 @@ impl RandomVariable {
                     let res = m.apply(&input);
                     extrinsic_data.push(res);
                 }
+                extrinsic_data
             }
             None => {
                 assert!(
@@ -85,9 +106,11 @@ impl RandomVariable {
                     "No model is supplied, that means no parents exist, but {} parents values where supplied",
                     parents.len()
                 );
-                self.extrinsic_data = self.intrinsic_data.clone();
+                self.intrinsic_data.clone()
             }
-        }
+        };
+
+        self.extrinsic_data = new_data;
     }
 
     pub fn get_extrinsic_data(&self) -> &Vec<f32> {
@@ -101,6 +124,15 @@ impl RandomVariable {
             }
         }
         true
+    }
+
+    fn calculate_mean_std_dev(data: &[f32]) -> (f32, f32) {
+        let mean: f32 = data.iter().sum::<f32>() / data.len() as f32;
+        let var: f32 =
+            data.iter().map(|v: &f32| (v - mean).powf(2.0)).sum::<f32>() / data.len() as f32;
+        let std_dev: f32 = var.sqrt().max(1e-8);
+
+        (mean, std_dev)
     }
 }
 
