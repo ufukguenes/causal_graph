@@ -16,7 +16,6 @@ pub struct RandomVariable {
 
     // takes the intrinsic data, and the data of the parents to generate the output (if parents change this needs to change as well)
     model: Option<Box<dyn Model>>,
-    // todo: make more general
 }
 
 impl RandomVariable {

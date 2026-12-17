@@ -35,7 +35,6 @@ impl RandomCausalGraph {
             let _index = graph.0.add_node(new_node);
         }
 
-        // todo should i remove hidden confounders (and its edges) from the graph after i created the combined nodes?
         for i in 0..config.number_of_hidden_confounders {
             let new_node =
                 RandomCausalGraph::new_hidden_confounder_node(&format!("hidden_{}", i), config);
