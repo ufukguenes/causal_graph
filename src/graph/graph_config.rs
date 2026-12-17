@@ -10,3 +10,19 @@ pub struct CausalGraphConfig<R: Rng> {
     pub max_time_delay: usize,
     pub rng: R,
 }
+
+impl<R: Rng> CausalGraphConfig<R> {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.min_time_delay >= self.time_steps
+            || self.max_time_delay >= self.time_steps
+            || self.min_time_delay > self.max_time_delay
+        {
+            Err(format!(
+                "minimum or maximum time delay to large for selected time_steps: {}, min_time_delay: {}, max_time_delay {}",
+                self.time_steps, self.min_time_delay, self.max_time_delay,
+            ))
+        } else {
+            Ok(())
+        }
+    }
+}

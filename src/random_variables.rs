@@ -2,47 +2,34 @@ use std::fmt::Debug;
 
 use rand::{Rng, distr::Distribution};
 
-// todo: also add the model the variable, so that we can recalculate for interventions, and get the gradient,
-// then we also need to keep the actual parents in the node, or make them accessible, and not calculate all values at the beginning but lazy
+use crate::models::model_trait::Model;
+
+// todo: add intervention and then recalculate
+// todo: we need to keep track of the order of how the parents where provided
 // todo: maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 pub struct RandomVariable {
     name: String,
-    data: Vec<f32>,
+    intrinsic_data: Vec<f32>,
+    extrinsic_data: Vec<f32>,
+
+    // takes the intrinsic data, and the data of the parents to generate the output (if parents change this needs to change as well)
+    model: Option<Box<dyn Model>>,
     // todo: make more general
-    // todo add intrinsic data, which is the only part that can later be acted on/ changed/ intervened
 }
 
 impl RandomVariable {
-    pub fn new_from_data<D: Distribution<f32>, R: Rng>(
-        name: &str,
-        data: Vec<f32>,
-        noise_distribution: D,
-        rng: &mut R,
-    ) -> Self {
-        let noise = noise_distribution.sample_iter(rng);
-
-        let mut noise_data = Vec::default();
-
-        for (value, noise) in data.iter().zip(noise) {
-            noise_data.push(value + noise);
-        }
-
-        RandomVariable {
-            name: name.to_string(),
-            data,
-        }
-    }
-
     pub fn new_from_distribution<D: Distribution<f32>, R: Rng>(
         name: &str,
         distr: D,
         num_samples: usize,
         rng: &mut R,
     ) -> Self {
-        let data = distr.sample_iter(rng).take(num_samples).collect();
+        let intrinsic_data: Vec<f32> = distr.sample_iter(rng).take(num_samples).collect();
         RandomVariable {
             name: name.to_string(),
-            data,
+            intrinsic_data: intrinsic_data.clone(),
+            extrinsic_data: intrinsic_data,
+            model: None,
         }
     }
 
@@ -50,21 +37,70 @@ impl RandomVariable {
         &self.name
     }
 
-    pub fn get_data(&self) -> &Vec<f32> {
-        &self.data
+    pub fn update_model_and_recalculate_extrinsic_data<M: Model>(
+        &mut self,
+        new_model: M,
+        parents: &Vec<&Vec<f32>>,
+        time_delays_per_parent: &[usize],
+    ) {
+        self.update_model(new_model);
+        self.recalculate_extrinsic_data(parents, time_delays_per_parent);
     }
 
-    pub fn calculate_mean_std_dev(&self) -> (f32, f32) {
-        let mean: f32 = self.data.iter().sum::<f32>() / self.data.len() as f32;
-        let var: f32 = self
-            .data
-            .iter()
-            .map(|v: &f32| (v - mean).powf(2.0))
-            .sum::<f32>()
-            / self.data.len() as f32;
-        let std_dev: f32 = var.sqrt().max(1e-8);
+    fn update_model<M: Model>(&mut self, new_model: M) {
+        self.model = Some(Box::new(new_model)); // todo: update always when the parents are also changed, we also need to ensure the order of the parents is always the same wen evaluating
+    }
 
-        (mean, std_dev)
+    fn recalculate_extrinsic_data(
+        &mut self,
+        parents: &Vec<&Vec<f32>>,
+        time_delays_per_parent: &[usize],
+    ) {
+        assert!(
+            self.check_parent_size(parents),
+            "parents do not have the same length"
+        );
+
+        match &self.model {
+            Some(m) => {
+                // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
+                let mut extrinsic_data = Vec::default();
+                for t in 0..self.intrinsic_data.len() {
+                    let mut input: Vec<f32> = Vec::default();
+                    for (i, p) in parents.iter().enumerate() {
+                        if t >= time_delays_per_parent[i] {
+                            input.push(0.0);
+                        } else {
+                            input.push(p[t]);
+                        }
+                    }
+                    input.insert(0, self.intrinsic_data[t]);
+                    let res = m.apply(&input);
+                    extrinsic_data.push(res);
+                }
+            }
+            None => {
+                assert!(
+                    parents.is_empty(),
+                    "No model is supplied, that means no parents exist, but {} parents values where supplied",
+                    parents.len()
+                );
+                self.extrinsic_data = self.intrinsic_data.clone();
+            }
+        }
+    }
+
+    pub fn get_extrinsic_data(&self) -> &Vec<f32> {
+        &self.extrinsic_data
+    }
+
+    fn check_parent_size(&self, parents: &Vec<&Vec<f32>>) -> bool {
+        for p in parents {
+            if p.len() != self.intrinsic_data.len() {
+                return false;
+            }
+        }
+        true
     }
 }
 

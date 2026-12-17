@@ -1,23 +1,41 @@
 use crate::models::model_trait::Model;
 use rand::RngExt;
+
 pub struct LinearModel {
-    m: f32,
+    ms: Vec<f32>,
     b: f32,
 }
 
 impl Model for LinearModel {
-    fn new_random<R: RngExt>(rng: &mut R) -> Self {
-        let m = rng.random_range(-10.0..10.0);
+    fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self {
+        let mut ms = Vec::default();
+        for _ in 0..input_dim {
+            let m = rng.random_range(-10.0..10.0);
+
+            ms.push(m);
+        }
         let b = rng.random_range(-10.0..10.0);
 
-        LinearModel { m, b }
+        LinearModel { ms, b }
     }
 
-    fn apply(&self, x: f32) -> f32 {
-        self.m * x + self.b
-    }
+    fn apply(&self, x: &[f32]) -> f32 {
+        let mut result = 0.0;
 
-    fn get_gradient_at(&self, _x: f32) -> f32 {
-        self.m
+        assert_eq!(
+            x.len(),
+            self.ms.len(),
+            "input dimension of x and parameters do not match x: {}, params: {}",
+            x.len(),
+            self.ms.len()
+        );
+
+        for i in 0..self.ms.len() {
+            let m = self.ms[i];
+            let val = x[i];
+            result += m * val
+        }
+
+        result + self.b
     }
 }

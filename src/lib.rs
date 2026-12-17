@@ -28,7 +28,7 @@ mod tests {
             max_time_delay: 5,
             rng: StdRng::seed_from_u64(42),
         };
-        RandomCausalGraph::generate_graph::<_, LinearModel, LinearModel, LinearModel>(&mut config)
+        RandomCausalGraph::generate_graph::<_, LinearModel>(&mut config)
     }
 
     #[test]
