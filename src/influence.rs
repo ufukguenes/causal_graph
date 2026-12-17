@@ -8,6 +8,9 @@ impl Influence {
     pub fn new(time_step_delay: usize) -> Self {
         Influence { time_step_delay }
     }
+    pub fn get_time_step_delay(&self) -> usize {
+        self.time_step_delay
+    }
 }
 
 impl Debug for Influence {

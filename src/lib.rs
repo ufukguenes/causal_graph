@@ -7,12 +7,11 @@ pub mod random_variables;
 mod tests {
     use std::sync::LazyLock;
 
-    use petgraph::algo::is_cyclic_directed;
     use rand::{SeedableRng, rngs::StdRng};
 
     use crate::{
         graph::{CausalGraph, graph_config::CausalGraphConfig, random_graph::RandomCausalGraph},
-        models::{linear::LinearModel, polynomial::Polynomial},
+        models::polynomial::Polynomial,
     };
 
     static GRAPH: LazyLock<CausalGraph> = LazyLock::new(test_graph);
@@ -28,12 +27,12 @@ mod tests {
             max_time_delay: 5,
             rng: StdRng::seed_from_u64(42),
         };
-        RandomCausalGraph::generate_graph::<_, Polynomial>(&mut config)
+        CausalGraph::generate_graph::<_, Polynomial, RandomCausalGraph>(&mut config)
     }
 
     #[test]
     fn correct_node_count() {
-        assert_eq!(10, GRAPH.0.node_count(), "node count is wrong");
+        assert_eq!(10, GRAPH.node_count(), "node count is wrong");
     }
 
     #[test]
@@ -44,6 +43,6 @@ mod tests {
 
     #[test]
     fn has_no_cycles() {
-        assert!(!is_cyclic_directed(&GRAPH.0))
+        assert!(!GRAPH.is_cyclic_directed())
     }
 }

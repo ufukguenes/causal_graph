@@ -45,7 +45,7 @@ impl RandomVariable {
     pub fn update_model_and_recalculate_extrinsic_data<M: Model>(
         &mut self,
         new_model: M,
-        parents: &Vec<&Vec<f32>>,
+        parents: &Vec<Vec<f32>>,
         time_delays_per_parent: &[usize],
     ) {
         self.update_model(new_model);
@@ -67,12 +67,12 @@ impl RandomVariable {
     }
 
     fn update_model<M: Model>(&mut self, new_model: M) {
-        self.model = Some(Box::new(new_model)); // todo: update always when the parents are also changed, we also need to ensure the order of the parents is always the same wen evaluating
+        self.model = Some(Box::new(new_model));
     }
 
     fn recalculate_extrinsic_data(
         &mut self,
-        parents: &Vec<&Vec<f32>>,
+        parents: &Vec<Vec<f32>>,
         time_delays_per_parent: &[usize],
     ) {
         assert!(
@@ -116,7 +116,7 @@ impl RandomVariable {
         &self.extrinsic_data
     }
 
-    fn check_parent_size(&self, parents: &Vec<&Vec<f32>>) -> bool {
+    fn check_parent_size(&self, parents: &Vec<Vec<f32>>) -> bool {
         for p in parents {
             if p.len() != self.intrinsic_data.len() {
                 return false;
