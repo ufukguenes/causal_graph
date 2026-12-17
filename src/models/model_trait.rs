@@ -1,6 +1,8 @@
+use std::fmt::Debug;
+
 use rand::RngExt;
 
-pub trait Model: Send + Sync + 'static {
+pub trait Model: Send + Sync + 'static + Debug {
     fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self
     where
         Self: Sized;

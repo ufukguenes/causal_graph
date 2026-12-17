@@ -137,6 +137,10 @@ impl RandomVariable {
 
 impl Debug for RandomVariable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.name)
+        writeln!(f, "{}", self.name)?;
+        match &self.model {
+            Some(m) => Debug::fmt(m, f),
+            None => f.write_str("none"),
+        }
     }
 }

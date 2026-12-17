@@ -1,5 +1,6 @@
 use crate::models::model_trait::Model;
 use rand::RngExt;
+use std::fmt::Debug;
 
 pub struct LinearModel {
     ms: Vec<f32>,
@@ -35,5 +36,18 @@ impl Model for LinearModel {
         }
 
         result + self.b
+    }
+}
+
+impl Debug for LinearModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Linear:")?;
+        for (i, m) in self.ms.iter().enumerate() {
+            write!(f, " {:.2} x_{} +", m, i)?;
+        }
+
+        writeln!(f, " {:.2}", self.b)?;
+
+        Ok(())
     }
 }

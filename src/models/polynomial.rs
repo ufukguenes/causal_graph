@@ -1,3 +1,5 @@
+use std::fmt::Debug;
+
 use crate::models::model_trait::Model;
 use rand::RngExt;
 
@@ -58,5 +60,21 @@ impl Model for Polynomial {
         }
 
         result
+    }
+}
+
+impl Debug for Polynomial {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Polynomial: ")?;
+        for t in &self.terms {
+            write!(f, "{:.2}", t.parameter)?;
+            for (i, e) in t.exponents.iter().enumerate() {
+                write!(f, " x_{}^{:.2}", i, e)?;
+            }
+        }
+
+        writeln!(f)?;
+
+        Ok(())
     }
 }
