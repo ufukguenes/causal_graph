@@ -22,6 +22,7 @@ pub struct RandomCausalGraph;
 // todo: currently it is not guaranteed that hidden nodes get children
 // todo: child variables with time_delay have 0 values at the beginning, so maybe we need intrinsic data drawn from a distribution, or we remove those values?
 // todo: add hidden_flag to nodes, and provide a export for other applications that only gets observable nodes + edges and one for only observable nodes (which removes all knowledge about the graph structure and also the models used to predict)
+// todo: remove asserts and unwraps
 impl RandomCausalGraph {
     fn random_node<R: RngExt>(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable {
         let mean = (-10.0..10.0).sample_single(&mut config.rng).unwrap();
@@ -66,10 +67,11 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
         config: &mut CausalGraphConfig<R>,
     ) -> Vec<NodeIndex> {
         let num_parents = config.rng.random_range(1..=config.max_number_of_parents);
-
-        node_idxs
+        let mut sampled: Vec<NodeIndex> = node_idxs
             .sample(&mut config.rng, num_parents)
             .copied()
-            .collect()
+            .collect();
+        sampled.sort();
+        sampled
     }
 }

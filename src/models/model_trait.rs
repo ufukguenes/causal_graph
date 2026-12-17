@@ -7,4 +7,5 @@ pub trait Model: Send + Sync + 'static + Debug {
     where
         Self: Sized;
     fn apply(&self, x: &[f32]) -> f32;
+    fn get_input_dim(&self) -> usize;
 }

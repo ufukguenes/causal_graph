@@ -13,6 +13,8 @@ pub trait GenerateGraph<R: RngExt> {
         config: &mut CausalGraphConfig<R>,
     ) -> (RandomVariable, Vec<Influence>, M);
     fn new_hidden_confounder_node(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable;
+
+    /// Sample parents and return a sorted vec
     fn sample_new_parents(graph: &[NodeIndex], config: &mut CausalGraphConfig<R>)
     -> Vec<NodeIndex>;
 }

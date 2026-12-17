@@ -5,7 +5,6 @@ use rand::{Rng, distr::Distribution};
 use crate::models::model_trait::Model;
 
 // todo: add intervention and then recalculate
-// todo: we need to keep track of the order of how the parents where provided
 // todo: maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 pub struct RandomVariable {
     name: String,
@@ -41,14 +40,21 @@ impl RandomVariable {
         &self.name
     }
 
+    /// assumes parents are always provided in the same order
     /// normalizes and rescales the extrinsic data to have the same mean and std_dev as the intrinsic_data
-    pub fn update_model_and_recalculate_extrinsic_data<M: Model>(
+    pub fn update_model_and_recalculate<M: Model>(
         &mut self,
         new_model: M,
         parents: &Vec<Vec<f32>>,
         time_delays_per_parent: &[usize],
     ) {
         self.update_model(new_model);
+        self.recalculate(parents, time_delays_per_parent);
+    }
+
+    /// assumes parents are always provided in the same order
+    /// normalizes and rescales the extrinsic data to have the same mean and std_dev as the intrinsic_data
+    pub fn recalculate(&mut self, parents: &Vec<Vec<f32>>, time_delays_per_parent: &[usize]) {
         self.recalculate_extrinsic_data(parents, time_delays_per_parent);
         self.rescale();
     }

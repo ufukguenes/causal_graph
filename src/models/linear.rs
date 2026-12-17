@@ -5,6 +5,7 @@ use std::fmt::Debug;
 pub struct LinearModel {
     ms: Vec<f32>,
     b: f32,
+    input_dim: usize,
 }
 
 impl Model for LinearModel {
@@ -17,7 +18,7 @@ impl Model for LinearModel {
         }
         let b = rng.random_range(-10.0..10.0);
 
-        LinearModel { ms, b }
+        LinearModel { ms, b, input_dim }
     }
 
     fn apply(&self, x: &[f32]) -> f32 {
@@ -36,6 +37,10 @@ impl Model for LinearModel {
         }
 
         result + self.b
+    }
+
+    fn get_input_dim(&self) -> usize {
+        self.input_dim
     }
 }
 

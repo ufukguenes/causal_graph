@@ -10,6 +10,7 @@ struct PolynomialTerm {
 
 pub struct Polynomial {
     terms: Vec<PolynomialTerm>,
+    input_dim: usize,
 }
 
 impl Polynomial {
@@ -43,7 +44,7 @@ impl Model for Polynomial {
             });
         }
 
-        Polynomial { terms }
+        Polynomial { terms, input_dim }
     }
 
     fn apply(&self, x: &[f32]) -> f32 {
@@ -60,6 +61,10 @@ impl Model for Polynomial {
         }
 
         result
+    }
+
+    fn get_input_dim(&self) -> usize {
+        self.input_dim
     }
 }
 

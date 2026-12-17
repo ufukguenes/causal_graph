@@ -23,6 +23,14 @@ pub struct ParentUpdate<M: Model> {
     pub new_model: M,
 }
 
+impl<M: Model> ParentUpdate<M> {
+    pub fn validate(&self) -> bool {
+        !(!self.parent_indices.is_sorted()
+            || self.parent_indices.len() != self.edge_weights.len()
+            || self.parent_indices.len() + 1 != self.new_model.get_input_dim())
+    }
+}
+
 pub struct CausalGraph {
     graph: DiGraph<RandomVariable, Influence>,
 }
@@ -78,6 +86,8 @@ impl CausalGraph {
     }
 
     pub fn update_parents<M: Model>(&mut self, update: ParentUpdate<M>) -> Vec<EdgeIndex> {
+        assert!(update.validate(), "update not valid");
+
         let mut new_idxs = Vec::default();
 
         let parents_extrinsic_data: Vec<_> = self.get_parent_extrinsic_data(&update.parent_indices);
@@ -89,7 +99,7 @@ impl CausalGraph {
             .map(|w| w.get_time_step_delay())
             .collect();
 
-        child_node.update_model_and_recalculate_extrinsic_data(
+        child_node.update_model_and_recalculate(
             update.new_model,
             &parents_extrinsic_data,
             &time_delays_per_parent,
@@ -103,7 +113,7 @@ impl CausalGraph {
         new_idxs
     }
 
-    pub fn get_parent_extrinsic_data(&self, parent_indices: &[NodeIndex]) -> Vec<Vec<f32>> {
+    fn get_parent_extrinsic_data(&self, parent_indices: &[NodeIndex]) -> Vec<Vec<f32>> {
         parent_indices
             .iter()
             .map(|&i| {
