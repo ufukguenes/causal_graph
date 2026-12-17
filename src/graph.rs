@@ -129,6 +129,20 @@ impl CausalGraph {
     pub fn is_cyclic_directed(&self) -> bool {
         is_cyclic_directed(&self.graph)
     }
+
+    pub fn to_only_observable_nodes(&self) -> CausalGraph {
+        let new_graph = self.graph.filter_map(
+            |idx, weight| {
+                if weight.is_hidden() {
+                    None
+                } else {
+                    Some(weight.to_unknown_node(&format!("node_{}", idx.index())))
+                }
+            },
+            |_idx, _weight| None,
+        );
+        CausalGraph { graph: new_graph }
+    }
 }
 
 impl CausalGraph {

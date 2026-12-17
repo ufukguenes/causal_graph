@@ -4,7 +4,7 @@ use rand::{Rng, distr::Distribution};
 
 use crate::models::model_trait::Model;
 
-// todo: add intervention and then recalculate
+// todo: add intervention and then recalculate, be careful that when adding intervention we don't mess with the original intrinsic data, so that on copy the original data is copied, or just copy the intervened data?
 // todo: maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 pub struct RandomVariable {
     name: String,
@@ -12,7 +12,7 @@ pub struct RandomVariable {
     intrinsic_mean: f32,
     intrinsic_std_dev: f32,
     extrinsic_data: Vec<f32>,
-
+    is_hidden: bool,
     // takes the intrinsic data, and the data of the parents to generate the output (if parents change this needs to change as well)
     model: Option<Box<dyn Model>>,
 }
@@ -20,6 +20,7 @@ pub struct RandomVariable {
 impl RandomVariable {
     pub fn new_from_distribution<D: Distribution<f32>, R: Rng>(
         name: &str,
+        is_hidden: bool,
         distr: D,
         num_samples: usize,
         rng: &mut R,
@@ -32,12 +33,17 @@ impl RandomVariable {
             extrinsic_data: intrinsic_data,
             intrinsic_mean: mean,
             intrinsic_std_dev: std_dev,
+            is_hidden,
             model: None,
         }
     }
 
     pub fn get_name(&self) -> &str {
         &self.name
+    }
+
+    pub fn is_hidden(&self) -> bool {
+        self.is_hidden
     }
 
     /// assumes parents are always provided in the same order
@@ -138,6 +144,18 @@ impl RandomVariable {
         let std_dev: f32 = var.sqrt().max(1e-8);
 
         (mean, std_dev)
+    }
+
+    pub fn to_unknown_node(&self, new_name: &str) -> RandomVariable {
+        RandomVariable {
+            name: new_name.to_string(),
+            intrinsic_data: self.intrinsic_data.clone(),
+            intrinsic_mean: self.intrinsic_mean,
+            intrinsic_std_dev: self.intrinsic_std_dev,
+            extrinsic_data: self.extrinsic_data.clone(),
+            is_hidden: self.is_hidden,
+            model: None,
+        }
     }
 }
 

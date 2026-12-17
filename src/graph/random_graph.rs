@@ -21,20 +21,29 @@ pub struct RandomCausalGraph;
 // todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
 // todo: currently it is not guaranteed that hidden nodes get children
 // todo: child variables with time_delay have 0 values at the beginning, so maybe we need intrinsic data drawn from a distribution, or we remove those values?
-// todo: add hidden_flag to nodes, and provide a export for other applications that only gets observable nodes + edges and one for only observable nodes (which removes all knowledge about the graph structure and also the models used to predict)
 // todo: remove asserts and unwraps
 impl RandomCausalGraph {
-    fn random_node<R: RngExt>(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable {
+    fn random_node<R: RngExt>(
+        name: &str,
+        is_hidden: bool,
+        config: &mut CausalGraphConfig<R>,
+    ) -> RandomVariable {
         let mean = (-10.0..10.0).sample_single(&mut config.rng).unwrap();
         let std_dev = (0.1..5.0).sample_single(&mut config.rng).unwrap();
         let distr = Normal::new(mean, std_dev).unwrap();
-        RandomVariable::new_from_distribution(name, distr, config.time_steps, &mut config.rng)
+        RandomVariable::new_from_distribution(
+            name,
+            is_hidden,
+            distr,
+            config.time_steps,
+            &mut config.rng,
+        )
     }
 }
 
 impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
     fn new_initial_node(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable {
-        Self::random_node(name, config)
+        Self::random_node(name, false, config)
     }
 
     fn new_combined_node<M: Model>(
@@ -51,7 +60,7 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
             .map(Influence::new)
             .collect::<Vec<_>>();
 
-        let new_var = Self::random_node(name, config);
+        let new_var = Self::random_node(name, false, config);
         let model = M::new_random(&mut config.rng, parents.len() + 1);
 
         (new_var, time_step_delay, model)
@@ -59,7 +68,7 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
 
     fn new_hidden_confounder_node(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable {
         // todo: do i want something different here
-        Self::random_node(name, config)
+        Self::random_node(name, true, config)
     }
 
     fn sample_new_parents(
