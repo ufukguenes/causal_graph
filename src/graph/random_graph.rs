@@ -11,11 +11,13 @@ use crate::{
 
 pub struct RandomCausalGraph;
 
-// todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
-// todo: the models (linear and polynomial) and random variables have fixed possible parameters, maybe we want to allow sampling from a customizable range
-// todo: the values grow rapidly with later children, its easy to rank nodes based on how large the numbers get. maybe rescale/ standardize each nodes value? but i also want to make sure a method applied on the graph must handle normalization itself
-// todo: currently it is not guaranteed that hidden nodes get children
+// regarding Models:
 // todo: all effects are only depended on the a specific time step, maybe we want a window that is adjustable per variable? but we do have time delay for now
+// todo: the values grow rapidly with later children, its easy to rank nodes based on how large the numbers get. maybe rescale/ standardize each nodes value? but i also want to make sure a method applied on the graph must handle normalization itself
+// todo: the models (linear and polynomial) and random variables have fixed possible parameters, maybe we want to allow sampling from a customizable range
+
+// todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
+// todo: currently it is not guaranteed that hidden nodes get children
 // todo: child variables with time_delay have 0 values at the beginning, so maybe we need intrinsic data drawn from a distribution, or we remove those values?
 // todo: add hidden_flag to nodes, and provide a export for other applications that only gets observable nodes + edges and one for only observable nodes (which removes all knowledge about the graph structure and also the models used to predict)
 impl RandomCausalGraph {
