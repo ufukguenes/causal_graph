@@ -69,8 +69,9 @@ impl Debug for Polynomial {
         for t in &self.terms {
             write!(f, "{:.2}", t.parameter)?;
             for (i, e) in t.exponents.iter().enumerate() {
-                write!(f, " x_{}^{:.2}", i, e)?;
+                write!(f, " x_{}^{:.0}", i, e)?;
             }
+            write!(f, " + ")?;
         }
 
         writeln!(f)?;

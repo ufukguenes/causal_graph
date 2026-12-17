@@ -12,7 +12,7 @@ mod tests {
 
     use crate::{
         graph::{CausalGraph, graph_config::CausalGraphConfig, random_graph::RandomCausalGraph},
-        models::linear::LinearModel,
+        models::{linear::LinearModel, polynomial::Polynomial},
     };
 
     static GRAPH: LazyLock<CausalGraph> = LazyLock::new(test_graph);
@@ -28,7 +28,7 @@ mod tests {
             max_time_delay: 5,
             rng: StdRng::seed_from_u64(42),
         };
-        RandomCausalGraph::generate_graph::<_, LinearModel>(&mut config)
+        RandomCausalGraph::generate_graph::<_, Polynomial>(&mut config)
     }
 
     #[test]
