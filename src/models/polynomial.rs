@@ -51,8 +51,8 @@ impl Model for Polynomial {
         for i in 0..self.terms.len() {
             let t = &self.terms[i];
             let mut exp_result = 0.0;
-            for k in 0..t.exponents.len() {
-                exp_result *= x[k].powf(t.exponents[k])
+            for (&x_value, &e) in x.iter().zip(t.exponents.iter()) {
+                exp_result *= x_value.powf(e);
             }
             result += t.parameter * exp_result;
         }

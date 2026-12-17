@@ -30,10 +30,8 @@ impl Model for LinearModel {
             self.ms.len()
         );
 
-        for i in 0..self.ms.len() {
-            let m = self.ms[i];
-            let val = x[i];
-            result += m * val
+        for (&x_val, &m) in x.iter().zip(self.ms.iter()) {
+            result += m * x_val
         }
 
         result + self.b
