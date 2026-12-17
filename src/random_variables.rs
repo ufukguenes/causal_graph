@@ -99,10 +99,11 @@ impl RandomVariable {
                 for t in 0..self.intrinsic_data.len() {
                     let mut input: Vec<f32> = Vec::default();
                     for (i, p) in parents.iter().enumerate() {
-                        if t >= time_delays_per_parent[i] {
-                            input.push(0.0);
+                        let delay = time_delays_per_parent[i];
+                        if t >= delay {
+                            input.push(p[t - delay]);
                         } else {
-                            input.push(p[t]);
+                            input.push(0.0);
                         }
                     }
                     input.insert(0, self.intrinsic_data[t]);

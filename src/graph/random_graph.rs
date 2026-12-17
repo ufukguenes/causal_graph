@@ -20,7 +20,6 @@ pub struct RandomCausalGraph;
 // other
 // todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
 // todo: currently it is not guaranteed that hidden nodes get children
-// todo: child variables with time_delay have 0 values at the beginning, so maybe we need intrinsic data drawn from a distribution, or we remove those values?
 // todo: remove asserts and unwraps
 impl RandomCausalGraph {
     fn random_node<R: RngExt>(
