@@ -4,8 +4,8 @@ use rand::{Rng, distr::Distribution};
 
 use crate::models::model_trait::Model;
 
-// todo: add intervention and then recalculate, be careful that when adding intervention we don't mess with the original intrinsic data, so that on copy the original data is copied, or just copy the intervened data?
-// todo: maybe instead of only i.i.d. also get Auto-regressive models to generate data?
+// todo: (next) add intervention and then recalculate, be careful that when adding intervention we don't mess with the original intrinsic data, so that on copy the original data is copied, or just copy the intervened data?
+// todo: (next) maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 pub struct RandomVariable {
     name: String,
     intrinsic_data: Vec<f32>,
