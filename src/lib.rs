@@ -19,7 +19,7 @@ mod tests {
     fn test_graph() -> CausalGraph {
         let mut config = CausalGraphConfig {
             number_of_initial_nodes: 5,
-            number_of_combined_nodes: 3,
+            number_of_combined_nodes: 10,
             number_of_hidden_confounders: 2,
             max_number_of_parents: 2,
             time_steps: 10,
@@ -32,7 +32,7 @@ mod tests {
 
     #[test]
     fn correct_node_count() {
-        assert_eq!(10, GRAPH.node_count(), "node count is wrong");
+        assert_eq!(17, GRAPH.graph().node_count(), "node count is wrong");
     }
 
     #[test]

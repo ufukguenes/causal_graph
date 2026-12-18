@@ -12,7 +12,7 @@ use petgraph::{
     Graph,
     algo::is_cyclic_directed,
     dot::Dot,
-    graph::{DiGraph, EdgeIndex, NodeIndex, NodeIndices},
+    graph::{DiGraph, EdgeIndex, NodeIndex},
 };
 use rand::RngExt;
 
@@ -60,7 +60,7 @@ impl CausalGraph {
         }
 
         for i in 0..config.number_of_combined_nodes {
-            let node_indices: Vec<_> = graph.node_indices().collect();
+            let node_indices: Vec<_> = graph.graph().node_indices().collect();
             let parents = G::sample_new_parents(&node_indices, config);
 
             let (new_node, edge_weights, new_model) =
@@ -146,16 +146,12 @@ impl CausalGraph {
 }
 
 impl CausalGraph {
-    pub fn node_count(&self) -> usize {
-        self.graph.node_count()
+    pub fn graph(&self) -> &DiGraph<RandomVariable, Influence> {
+        &self.graph
     }
 
     pub fn add_node(&mut self, node: RandomVariable) -> NodeIndex {
         self.graph.add_node(node)
-    }
-
-    pub fn node_indices(&self) -> NodeIndices {
-        self.graph.node_indices()
     }
 }
 

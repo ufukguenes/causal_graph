@@ -1,4 +1,4 @@
-use rand::Rng;
+use rand::{Rng, RngExt};
 
 pub struct CausalGraphConfig<R: Rng> {
     pub number_of_initial_nodes: usize,
@@ -23,6 +23,30 @@ impl<R: Rng> CausalGraphConfig<R> {
             ))
         } else {
             Ok(())
+        }
+    }
+
+    pub fn random_config<Re: RngExt>(
+        rng_ext: &mut Re,
+        rng: R,
+        time_steps: usize,
+        min_time_delay: usize,
+        max_time_delay: usize,
+    ) -> Self {
+        let number_of_initial_nodes = rng_ext.random_range(1..50);
+        let number_of_combined_nodes = rng_ext.random_range(1..50);
+        let number_of_hidden_confounders = rng_ext.random_range(1..50);
+        let max_number_of_parents = rng_ext.random_range(1..50);
+
+        CausalGraphConfig {
+            number_of_initial_nodes,
+            number_of_combined_nodes,
+            number_of_hidden_confounders,
+            max_number_of_parents,
+            time_steps,
+            min_time_delay,
+            max_time_delay,
+            rng,
         }
     }
 }

@@ -138,7 +138,7 @@ impl RandomVariable {
         true
     }
 
-    fn calculate_mean_std_dev(data: &[f32]) -> (f32, f32) {
+    pub fn calculate_mean_std_dev(data: &[f32]) -> (f32, f32) {
         let mean: f32 = data.iter().sum::<f32>() / data.len() as f32;
         let var: f32 =
             data.iter().map(|v: &f32| (v - mean).powf(2.0)).sum::<f32>() / data.len() as f32;
