@@ -17,6 +17,15 @@ pub struct RandomCausalGraph;
 // todo: (next) i now generalized the models from f(p_1) + f(p_2) ... for parents p_i to f(p_1, p_2, ....), they still only produce scalar output, that need to be changed later.
 // todo: should i also add additive noise models? so polynomial(parents) + noise? currently i have polynomial(noise, parents)
 
+// todo: actually i think i should not have the child nodes draw from their own distribution.
+//  If i want to express that there is noise in the child i should just add a hidden variable as a parent
+// If i remove the distribution form the variables themselves i also need to decide if i want the paths to be:
+// Hidden --f_1(Hidden)--> X_1 --f_2(X_1)--> X_2  or Hidden --f_1(Hidden)--> X_1,  Hidden --f'_2(Hidden)--> X_2
+// both are the same where f_2(f_1(Hidden)) = f'_2(hidden),  the first forces chaining the models
+// maybe allow a switch in the config?
+// todo: can i convert my graph to a intervention style graph (causal bayesian networks), currently i have SEM
+// todo: should i implement d-separation list? and should i print the markov factorization and should i print the markov equivalence class?
+
 // other
 // todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
 // todo: currently it is not guaranteed that hidden nodes get children
