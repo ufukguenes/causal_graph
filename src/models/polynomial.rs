@@ -52,8 +52,7 @@ impl Model for Polynomial {
         self.assert_dim(x);
 
         let mut result = 0.0;
-        for i in 0..self.terms.len() {
-            let t = &self.terms[i];
+        for t in &self.terms {
             let mut exp_result = 1.0;
             for (&x_value, &e) in x.iter().zip(t.exponents.iter()) {
                 exp_result *= x_value.powf(e);
