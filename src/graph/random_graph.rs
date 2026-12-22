@@ -28,6 +28,7 @@ pub struct RandomCausalGraph;
 
 // other
 // todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
+// todo: regarding DAG, i dont even allow feedback over time like X(t_0)-> Y(t_1) -> X(t_2) i only have X(t_0..t_n) -> Y(t_i..T_N) where i is the delay
 // todo: currently it is not guaranteed that hidden nodes get children
 // todo: remove asserts and unwraps
 impl RandomCausalGraph {

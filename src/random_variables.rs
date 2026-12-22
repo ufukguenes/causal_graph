@@ -4,7 +4,11 @@ use rand::{Rng, distr::Distribution};
 
 use crate::models::model_trait::Model;
 
-// todo: (next) add intervention and then recalculate, be careful that when adding intervention we don't mess with the original intrinsic data, so that on copy the original data is copied, or just copy the intervened data?
+// todo: (next) add intervention and then recalculate,
+// be careful that when adding intervention we don't mess with the original intrinsic data, so that on copy the original data is copied, or just copy the intervened data?
+// also be careful because rescaling will hide the intervention because i currently recalculate by shifting the mean and std back to the original
+// but once the graph is finished and i do an intervention, i dont want to rescale anymore
+// for interventions just add a new vector with the new values, which are then preferred over the rescaled extrinsic data
 // todo: (next) maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 pub struct RandomVariable {
     name: String,
