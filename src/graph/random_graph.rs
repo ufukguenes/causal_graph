@@ -43,7 +43,7 @@ impl RandomCausalGraph {
         RandomVariable::new_from_distribution(
             name,
             is_hidden,
-            distr,
+            Some(distr),
             config.time_steps,
             &mut config.rng,
         )
