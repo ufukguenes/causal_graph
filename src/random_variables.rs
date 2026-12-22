@@ -32,21 +32,19 @@ pub struct RandomVariable {
     is_hidden: bool,
     // takes the intrinsic data, and the data of the parents to generate the output (if parents change this needs to change as well)
     model: Option<Box<dyn Model>>,
-    distribution: Option<Normal<f32>>,
+    distribution: Normal<f32>,
+    num_samples: usize,
 }
 
 impl RandomVariable {
     pub fn new_from_distribution<R: Rng>(
         name: &str,
         is_hidden: bool,
-        distribution: Option<Normal<f32>>,
+        distribution: Normal<f32>,
         num_samples: usize,
         rng: &mut R,
     ) -> Self {
-        let intrinsic_data: Vec<f32> = match &distribution {
-            Some(d) => (d).sample_iter(rng).take(num_samples).collect(),
-            None => vec![0.0; num_samples],
-        };
+        let intrinsic_data: Vec<f32> = distribution.sample_iter(rng).take(num_samples).collect();
 
         RandomVariable {
             name: name.to_string(),
@@ -55,6 +53,7 @@ impl RandomVariable {
             is_hidden,
             model: None,
             distribution,
+            num_samples,
         }
     }
 
@@ -82,11 +81,7 @@ impl RandomVariable {
     where
         Self: Sized,
     {
-        let intrinsic_sample = match &self.distribution {
-            Some(d) => d.sample(rng),
-            None => 0.0,
-        };
-
+        let intrinsic_sample = self.distribution.sample(rng);
         self.evaluate(intrinsic_sample, parents)
     }
 
@@ -118,7 +113,7 @@ impl RandomVariable {
 
         // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
         let mut extrinsic_data: Vec<f32> = Vec::default();
-        for t in 0..self.intrinsic_data.len() {
+        for t in 0..self.num_samples {
             let mut input: Vec<f32> = Vec::default();
             for (i, p) in parents.iter().enumerate() {
                 let delay = time_delays_per_parent[i];
@@ -140,7 +135,7 @@ impl RandomVariable {
 
     fn check_parent_size(&self, parents: &Vec<Vec<f32>>) -> bool {
         for p in parents {
-            if p.len() != self.intrinsic_data.len() {
+            if p.len() != self.num_samples {
                 return false;
             }
         }
@@ -156,6 +151,7 @@ impl RandomVariable {
             is_hidden: self.is_hidden,
             model: None,
             distribution: self.distribution,
+            num_samples: self.num_samples,
         }
     }
 }

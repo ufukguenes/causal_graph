@@ -39,11 +39,11 @@ impl RandomCausalGraph {
     ) -> RandomVariable {
         let mean = (-10.0..10.0).sample_single(&mut config.rng).unwrap();
         let std_dev = (0.1..5.0).sample_single(&mut config.rng).unwrap();
-        let distr = Normal::new(mean, std_dev).unwrap();
+        let distr = Normal::new(mean, std_dev).unwrap(); // todo: should i sometimes set this to None, to have some child nodes deterministic? be careful so root nodes are not just 0.0 all the time
         RandomVariable::new_from_distribution(
             name,
             is_hidden,
-            Some(distr),
+            distr,
             config.time_steps,
             &mut config.rng,
         )
