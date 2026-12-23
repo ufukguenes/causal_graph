@@ -8,7 +8,7 @@ use crate::{
     graph::{graph_config::CausalGraphConfig, graph_trait::GenerateGraph},
     influence::Influence,
     models::model_trait::Model,
-    random_variables::{Interventions, RandomVariable},
+    random_variables::RandomVariable,
 };
 use petgraph::{
     Direction, Graph,
@@ -32,6 +32,10 @@ impl<M: Model> ParentUpdate<M> {
             || self.parent_indices.len() + 1 != self.new_model.get_input_dim())
     }
 }
+
+#[derive(Clone, Debug, Default)]
+/// time step -> intervention value
+pub struct Interventions(pub HashMap<NodeIndex, HashMap<usize, f32>>);
 
 pub struct QueryResult<T> {
     /// random variable name and the sampled value
@@ -217,7 +221,7 @@ impl CausalGraph {
     fn re_evaluate_recursive(
         &self,
         node_idx: NodeIndex,
-        interventions: &HashMap<NodeIndex, Interventions>,
+        interventions: &Interventions,
         cache: &mut QueryResult<Vec<f32>>,
     ) {
         let node_weight = self.graph.node_weight(node_idx).unwrap();
@@ -233,8 +237,8 @@ impl CausalGraph {
             // todo set intervention for roots,  and can i also set for non roots and get the interventions cleaner?
             // do i even need to store interventions in the variable
 
-            let updated_extrinsics = if parent_indices.is_empty() {
-                node_weight.get_intervention_extrinsic_data().to_vec()
+            let mut updated_extrinsics = if parent_indices.is_empty() {
+                node_weight.get_extrinsic_data().to_vec()
             } else {
                 let mut parent_extrinsics = Vec::default();
                 for parent_idx in &parent_indices {
@@ -253,17 +257,14 @@ impl CausalGraph {
                     );
                     time_delays_per_parent.push(e[0].weight().get_time_step_delay());
                 }
-                let mut new_extrinsics = node_weight
-                    .calculate_extrinsic_data(&parent_extrinsics, &time_delays_per_parent);
+                node_weight.calculate_extrinsic_data(&parent_extrinsics, &time_delays_per_parent)
+            };
 
-                let interventions_for_this_node = interventions.get(&node_idx);
-                if let Some(inter) = interventions_for_this_node {
-                    for (time_step, new_value) in inter.0.iter() {
-                        new_extrinsics[*time_step] = *new_value;
-                    }
-                };
-
-                new_extrinsics
+            let interventions_for_this_node = interventions.0.get(&node_idx);
+            if let Some(inter) = interventions_for_this_node {
+                for (time_step, new_value) in inter.iter() {
+                    updated_extrinsics[*time_step] = *new_value;
+                }
             };
 
             cache.variables.insert(node_idx, updated_extrinsics);
@@ -292,15 +293,12 @@ impl CausalGraph {
     pub fn interventional_query<R: Rng>(
         &self,
         time_step: usize,
-        interventions: Vec<Interventions>,
+        interventions: Interventions,
         rng: &mut R,
     ) {
     }
 
-    pub fn counterfactual_query(
-        &self,
-        interventions: HashMap<NodeIndex, Interventions>,
-    ) -> QueryResult<Vec<f32>> {
+    pub fn counterfactual_query(&self, interventions: Interventions) -> QueryResult<Vec<f32>> {
         let mut result = QueryResult {
             variables: HashMap::default(),
         };

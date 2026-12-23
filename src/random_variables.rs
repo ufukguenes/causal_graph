@@ -33,7 +33,6 @@ pub struct RandomVariable {
     distribution: Normal<f32>,
     num_samples: usize,
     num_burn_in_samples: usize,
-    interventions: Interventions,
 }
 
 impl RandomVariable {
@@ -63,7 +62,6 @@ impl RandomVariable {
             distribution,
             num_samples,
             num_burn_in_samples,
-            interventions: Interventions::default(),
         }
     }
 
@@ -122,14 +120,6 @@ impl RandomVariable {
         }
     }
 
-    pub fn set_interventions(&mut self, interventions: Interventions) {
-        self.interventions = interventions;
-    }
-
-    pub fn clear_interventions(&mut self) {
-        self.set_interventions(Interventions::default());
-    }
-
     /// assumes parents are always provided in the same order
     pub fn calculate_extrinsic_data(
         &self,
@@ -159,22 +149,6 @@ impl RandomVariable {
 
     pub fn get_extrinsic_data(&self) -> &[f32] {
         &self.extrinsic_data[self.num_burn_in_samples..]
-    }
-
-    pub fn get_intervention_extrinsic_data(&self) -> Vec<f32> {
-        let mut updated_extrinsics = Vec::default();
-
-        for (time_step, value) in self.get_extrinsic_data().iter().enumerate() {
-            let inter = self.interventions.0.get(&time_step);
-            let new_value = match inter {
-                Some(v) => *v,
-                None => *value,
-            };
-
-            updated_extrinsics.push(new_value);
-        }
-
-        updated_extrinsics
     }
 
     pub(crate) fn get_burn_in_and_extrinsic_data(&self) -> &[f32] {
@@ -207,7 +181,6 @@ impl RandomVariable {
             distribution: self.distribution,
             num_samples: self.num_samples,
             num_burn_in_samples: self.num_burn_in_samples,
-            interventions: self.interventions.clone(),
         }
     }
 }
@@ -221,7 +194,3 @@ impl Debug for RandomVariable {
         }
     }
 }
-
-#[derive(Clone, Debug, Default)]
-/// time step -> intervention value
-pub struct Interventions(pub HashMap<usize, f32>);
