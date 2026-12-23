@@ -271,7 +271,7 @@ impl CausalGraph {
     /// Observational and Interventional query are the same, if the set of interventions is empty
     /// Observational and Counterfactual query are the same, if the set of interventions is empty
     /// and we either don't draw new noise for both or  we draw fresh noise for both
-    pub fn observational_query<R: Rng>(&self, time_step: usize, rng: &mut R) -> QueryResult {
+    pub fn observational_query<R: Rng>(&self, rng: &mut R) -> QueryResult {
         let mut result = QueryResult {
             variables: HashMap::default(),
         };
@@ -309,6 +309,7 @@ impl CausalGraph {
 
     /// 1. Interventional and Counterfactual query are the same, if the set of interventions is the same
     /// 2. Observational and Counterfactual query are the same, if the set of interventions is empty
+    ///
     /// when we (regarding each 1. an 2.) either don't draw new noise for both or  we draw fresh noise for both
     pub fn counterfactual_query(&self, interventions: Interventions) -> QueryResult {
         let mut result = QueryResult {
