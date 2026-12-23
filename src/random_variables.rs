@@ -100,6 +100,7 @@ impl RandomVariable {
     }
 
     /// assumes parents are always provided in the same order
+    /// this needs the parents with the proper time delay
     pub fn sample<R: Rng>(&self, parents: &[f32], rng: &mut R) -> f32
     where
         Self: Sized,

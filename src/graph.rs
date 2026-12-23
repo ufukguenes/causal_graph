@@ -37,34 +37,12 @@ impl<M: Model> ParentUpdate<M> {
 /// time step -> intervention value
 pub struct Interventions(pub HashMap<NodeIndex, HashMap<usize, f32>>);
 
-pub struct QueryResult<T> {
+pub struct QueryResult {
     /// random variable index, name and the sampled value(s) with burn in and without burn in
-    variables: HashMap<NodeIndex, QueryValue<T>>,
+    variables: HashMap<NodeIndex, QueryValue>,
 }
 
-impl Debug for QueryResult<f32> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "QueryResult: ")?;
-
-        let mut result = self.variables.iter().collect::<Vec<_>>();
-
-        result.sort_unstable_by_key(|k| k.0);
-
-        for (id, value) in result {
-            writeln!(
-                f,
-                "idx: {}, {} {:.2}",
-                id.index(),
-                value.variable_name,
-                value.extrinsic_values
-            )?;
-        }
-
-        Ok(())
-    }
-}
-
-impl Debug for QueryResult<Vec<f32>> {
+impl Debug for QueryResult {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "QueryResult: ")?;
 
@@ -85,10 +63,10 @@ impl Debug for QueryResult<Vec<f32>> {
     }
 }
 
-struct QueryValue<T> {
+struct QueryValue {
     variable_name: String,
-    extrinsic_values: T,
-    burn_in_values: Option<T>,
+    extrinsic_values: Vec<f32>,
+    burn_in_values: Vec<f32>,
 }
 
 pub struct CausalGraph {
@@ -199,48 +177,12 @@ impl CausalGraph {
         CausalGraph { graph: new_graph }
     }
 
-    fn sample_recursive<R: Rng>(
-        &self,
-        node_idx: NodeIndex,
-        time_step: usize,
-        rng: &mut R,
-        cache: &mut QueryResult<f32>,
-    ) {
-        let node_weight = self.graph.node_weight(node_idx).unwrap();
-
-        let cache_val = cache.variables.get(&node_idx);
-
-        if cache_val.is_none() {
-            let parent_indices = self
-                .graph
-                .neighbors_directed(node_idx, Direction::Incoming)
-                .collect::<Vec<_>>();
-
-            let mut parent_values = Vec::default();
-            if !parent_indices.is_empty() {
-                for parent_idx in parent_indices {
-                    self.sample_recursive(parent_idx, time_step, rng, cache);
-                    let query_value = cache.variables.get(&parent_idx).unwrap();
-                    parent_values.push(query_value.extrinsic_values);
-                }
-            }
-            let new_sample = node_weight.sample(&parent_values, rng);
-
-            let query_value = QueryValue {
-                variable_name: node_weight.get_name().to_string(),
-                extrinsic_values: new_sample,
-                burn_in_values: None,
-            };
-            cache.variables.insert(node_idx, query_value);
-        }
-    }
-
     fn re_evaluate_recursive<R: Rng>(
         &self,
         node_idx: NodeIndex,
         interventions: &Interventions,
         resample_intrinsics_from: &mut Option<&mut R>,
-        cache: &mut QueryResult<Vec<f32>>,
+        cache: &mut QueryResult,
     ) {
         let node_weight = self.graph.node_weight(node_idx).unwrap();
 
@@ -272,8 +214,7 @@ impl CausalGraph {
                     let query_value = cache.variables.get(parent_idx).unwrap();
 
                     let mut extrinsics_with_burn_in = Vec::default();
-                    extrinsics_with_burn_in
-                        .append(&mut query_value.burn_in_values.as_ref().unwrap().clone());
+                    extrinsics_with_burn_in.append(&mut query_value.burn_in_values.clone());
                     extrinsics_with_burn_in.append(&mut query_value.extrinsic_values.clone());
 
                     parent_extrinsics.push(extrinsics_with_burn_in);
@@ -281,13 +222,8 @@ impl CausalGraph {
 
                 let mut time_delays_per_parent = Vec::default();
                 for p in parent_indices {
-                    let e = self.graph.edges_connecting(p, node_idx).collect::<Vec<_>>();
-                    assert!(
-                        e.len() == 1,
-                        "num edges {}, there should be at leas one edge because there was a parent, and there should not me more than one edge as I don't allow duplicates but.",
-                        e.len()
-                    );
-                    time_delays_per_parent.push(e[0].weight().get_time_step_delay());
+                    let e = self.get_edge_checked(p, node_idx);
+                    time_delays_per_parent.push(e.get_time_step_delay());
                 }
 
                 let alternative_intrinsics = resample_intrinsics_from.as_mut().map(|rng| {
@@ -314,7 +250,7 @@ impl CausalGraph {
             let extrinsic_values =
                 updated_extrinsics[node_weight.number_of_burn_in_samples()..].to_vec();
             let burn_in_values =
-                Some(updated_extrinsics[..node_weight.number_of_burn_in_samples()].to_vec());
+                updated_extrinsics[..node_weight.number_of_burn_in_samples()].to_vec();
             let query_value = QueryValue {
                 variable_name: node_weight.get_name().to_string(),
                 extrinsic_values,
@@ -331,26 +267,35 @@ impl CausalGraph {
     /// and than recalculates the extrinsic values
     /// This is basically just drawing a value form the joint distribution over all variables
     /// you can also look at the extrinsic data at time step 't' if you want to keep the same noise
-    pub fn observational_query<R: Rng>(&self, time_step: usize, rng: &mut R) -> QueryResult<f32> {
-        // todo: generalize to time range?
-        // todo: should i even allow to make an observational query at any time step?
-
+    ///
+    /// Observational and Interventional query are the same, if the set of interventions is empty
+    /// Observational and Counterfactual query are the same, if the set of interventions is empty
+    /// and we either don't draw new noise for both or  we draw fresh noise for both
+    pub fn observational_query<R: Rng>(&self, time_step: usize, rng: &mut R) -> QueryResult {
         let mut result = QueryResult {
             variables: HashMap::default(),
         };
 
         for node_idx in self.graph.node_indices() {
-            self.sample_recursive(node_idx, time_step, rng, &mut result);
+            self.re_evaluate_recursive(
+                node_idx,
+                &Interventions::default(),
+                &mut Some(rng),
+                &mut result,
+            );
         }
 
         result
     }
 
+    /// Observational and Interventional query are the same, if the set of interventions is empty
+    /// Interventional and Counterfactual query are the same, if the set of interventions is the same
+    /// and we either don't draw new noise for both or  we draw fresh noise for both
     pub fn interventional_query<R: Rng>(
         &self,
         interventions: Interventions,
         rng: &mut R,
-    ) -> QueryResult<Vec<f32>> {
+    ) -> QueryResult {
         let mut result = QueryResult {
             variables: HashMap::default(),
         };
@@ -362,7 +307,10 @@ impl CausalGraph {
         result
     }
 
-    pub fn counterfactual_query(&self, interventions: Interventions) -> QueryResult<Vec<f32>> {
+    /// 1. Interventional and Counterfactual query are the same, if the set of interventions is the same
+    /// 2. Observational and Counterfactual query are the same, if the set of interventions is empty
+    /// when we (regarding each 1. an 2.) either don't draw new noise for both or  we draw fresh noise for both
+    pub fn counterfactual_query(&self, interventions: Interventions) -> QueryResult {
         let mut result = QueryResult {
             variables: HashMap::default(),
         };
@@ -374,8 +322,18 @@ impl CausalGraph {
         result
     }
 
-    /// this will clear previous interventions or counterfactuals
-    pub fn clear_queries(&self) {}
+    fn get_edge_checked(&self, parent: NodeIndex, child: NodeIndex) -> &Influence {
+        let e = self
+            .graph
+            .edges_connecting(parent, child)
+            .collect::<Vec<_>>();
+        assert!(
+            e.len() == 1,
+            "num edges {}, there should be at leas one edge because there was a parent, and there should not me more than one edge as I don't allow duplicates but.",
+            e.len()
+        );
+        e[0].weight()
+    }
 }
 
 impl CausalGraph {
