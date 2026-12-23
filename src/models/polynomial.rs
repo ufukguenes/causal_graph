@@ -25,8 +25,7 @@ impl Polynomial {
         );
     }
 }
-// todo for a polynomial like: a * x_0 * x_1 ... where x_0 is intrinsic, the term will always be 0, until for all parents are non 0 (or after rescaling instead of 0 its the mean)
-// maybe just add a term: a * x_0^k
+
 impl Model for Polynomial {
     fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self {
         let num_terms: usize = rng.random_range(2..10);

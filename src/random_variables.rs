@@ -8,9 +8,6 @@ use crate::models::model_trait::{Model, Scaler};
 // todo: (next) maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 // todo: currently i only support normal distribution, because i didnt want to make it generic
 
-// todo: (next) should i change time_delay behavior? instead of using 0 for the parents, should i wait until all parents have reached their delay and only then start calculating? If i use 0 i assume that for the corresponding parent that the sample drawn at that value happens to be zero i.e. 0 = x ~ P(X) but that does not need to be
-// i think this is fixed because i now have burn in, but i still can wait until all parents are non zero
-
 /// If the variable is a root node we draw N samples X ~ P_X, where X is the extrinsic data, its always the exogenous data, if its observable depends on if the node is hidden or not
 /// If the variable is a child of other nodes we draw noise U_X ~ P_U but the extrinsic data is then a function f(U_X, pa_X) with pa_X the extrinsic data from the parents of X
 /// so the child always has non-observable intrinsic data (the exogenous variable) which is never its own node in the graph, but the observable/ endogenous/ extrinsic data is something else
@@ -128,6 +125,10 @@ impl RandomVariable {
     }
 
     /// assumes parents are always provided in the same order
+    /// because we use at least the same amount of burn in values (guaranteed in the config) as the maximum delay
+    /// at the beginning of the first extrinsic value, this will have correct data.
+    /// this calculates the burn in samples without a time delay, until a parent gets to its time delay value
+    /// this is better than waiting until all parents delay is over because it allows the re-scaling to have more sensible data to work with
     pub fn calculate_extrinsic_data(
         &self,
         parents_extrinsic: &[Vec<f32>],
@@ -145,7 +146,7 @@ impl RandomVariable {
                 if t >= delay {
                     input.push(p[t - delay]);
                 } else {
-                    input.push(0.0);
+                    input.push(p[t]);
                 }
             }
 
