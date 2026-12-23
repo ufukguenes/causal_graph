@@ -168,6 +168,10 @@ impl RandomVariable {
         self.num_burn_in_samples + self.num_samples
     }
 
+    pub fn number_of_burn_in_samples(&self) -> usize {
+        self.num_burn_in_samples
+    }
+
     /// this sets the model to None
     pub fn to_unknown_node(&self, new_name: &str) -> RandomVariable {
         RandomVariable {

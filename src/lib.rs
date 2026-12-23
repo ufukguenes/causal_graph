@@ -5,12 +5,16 @@ pub mod random_variables;
 
 #[cfg(test)]
 mod tests {
-    use std::sync::LazyLock;
+    use std::{collections::HashMap, sync::LazyLock};
 
+    use petgraph::graph::NodeIndex;
     use rand::{SeedableRng, rngs::StdRng};
 
     use crate::{
-        graph::{CausalGraph, graph_config::CausalGraphConfig, random_graph::RandomCausalGraph},
+        graph::{
+            CausalGraph, Interventions, graph_config::CausalGraphConfig,
+            random_graph::RandomCausalGraph,
+        },
         models::polynomial::Polynomial,
     };
 
@@ -51,6 +55,18 @@ mod tests {
     fn observational_query() {
         let mut rng = StdRng::seed_from_u64(42);
         let result = GRAPH.observational_query(0, &mut rng);
+
+        assert!(true)
+    }
+
+    #[test]
+    fn counterfactual_query() {
+        let mut interventions = Interventions::default();
+        let mut new_values: HashMap<usize, f32> = HashMap::default();
+        new_values.insert(0, 1.0);
+        new_values.insert(6, 2.0);
+        interventions.0.insert(NodeIndex::new(1), new_values);
+        let result = GRAPH.counterfactual_query(interventions);
 
         println!("{:?}", result);
         assert!(true)

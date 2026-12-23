@@ -39,7 +39,7 @@ pub struct Interventions(pub HashMap<NodeIndex, HashMap<usize, f32>>);
 
 pub struct QueryResult<T> {
     /// random variable name and the sampled value
-    pub variables: HashMap<NodeIndex, T>,
+    pub variables: HashMap<NodeIndex, (String, T)>,
 }
 
 impl Debug for QueryResult<f32> {
@@ -50,8 +50,8 @@ impl Debug for QueryResult<f32> {
 
         name_values.sort_unstable_by_key(|k| k.0);
 
-        for (id, value) in name_values {
-            writeln!(f, "{}: {:.2}", id.index(), value)?;
+        for (id, (name, value)) in name_values {
+            writeln!(f, "idx: {}, {} {:.2}", id.index(), name, value)?;
         }
 
         Ok(())
@@ -66,13 +66,13 @@ impl Debug for QueryResult<Vec<f32>> {
 
         name_values.sort_unstable_by_key(|k| k.0);
 
-        for (id, values) in name_values {
-            writeln!(f, "{}: [", id.index())?;
+        for (id, (name, values)) in name_values {
+            write!(f, "idx {}: {} [", id.index(), name)?;
 
             for v in values {
                 write!(f, " {:.2}", v)?;
             }
-            write!(f, " ]")?;
+            writeln!(f, " ]")?;
         }
 
         Ok(())
@@ -208,13 +208,15 @@ impl CausalGraph {
             if !parent_indices.is_empty() {
                 for parent_idx in parent_indices {
                     self.sample_recursive(parent_idx, time_step, rng, cache);
-                    let new_value = cache.variables.get(&parent_idx).unwrap();
+                    let (_, new_value) = cache.variables.get(&parent_idx).unwrap();
                     parent_values.push(*new_value);
                 }
             }
             let new_sample = node_weight.sample(&parent_values, rng);
 
-            cache.variables.insert(node_idx, new_sample);
+            cache
+                .variables
+                .insert(node_idx, (node_weight.get_name().to_string(), new_sample));
         }
     }
 
@@ -234,16 +236,13 @@ impl CausalGraph {
                 .neighbors_directed(node_idx, Direction::Incoming)
                 .collect::<Vec<_>>();
 
-            // todo set intervention for roots,  and can i also set for non roots and get the interventions cleaner?
-            // do i even need to store interventions in the variable
-
             let mut updated_extrinsics = if parent_indices.is_empty() {
-                node_weight.get_extrinsic_data().to_vec()
+                node_weight.get_burn_in_and_extrinsic_data().to_vec()
             } else {
                 let mut parent_extrinsics = Vec::default();
                 for parent_idx in &parent_indices {
-                    self.re_evaluate_recursive(node_idx, interventions, cache);
-                    let new_extrinsics = cache.variables.get(parent_idx).unwrap();
+                    self.re_evaluate_recursive(*parent_idx, interventions, cache);
+                    let (_, new_extrinsics) = cache.variables.get(parent_idx).unwrap();
                     parent_extrinsics.push(new_extrinsics.clone());
                 }
 
@@ -251,7 +250,7 @@ impl CausalGraph {
                 for p in parent_indices {
                     let e = self.graph.edges_connecting(p, node_idx).collect::<Vec<_>>();
                     assert!(
-                        e.len() != 1,
+                        e.len() == 1,
                         "num edges {}, there should be at leas one edge because there was a parent, and there should not me more than one edge as I don't allow duplicates but.",
                         e.len()
                     );
@@ -262,12 +261,17 @@ impl CausalGraph {
 
             let interventions_for_this_node = interventions.0.get(&node_idx);
             if let Some(inter) = interventions_for_this_node {
+                println!("{:?}", inter);
                 for (time_step, new_value) in inter.iter() {
-                    updated_extrinsics[*time_step] = *new_value;
+                    updated_extrinsics[*time_step + node_weight.number_of_burn_in_samples()] =
+                        *new_value;
                 }
             };
 
-            cache.variables.insert(node_idx, updated_extrinsics);
+            cache.variables.insert(
+                node_idx,
+                (node_weight.get_name().to_string(), updated_extrinsics),
+            );
         }
     }
 
@@ -305,6 +309,16 @@ impl CausalGraph {
 
         for node_idx in self.graph.node_indices() {
             self.re_evaluate_recursive(node_idx, &interventions, &mut result);
+        }
+
+        let num_burn_in = self
+            .graph
+            .node_weight(NodeIndex::new(0))
+            .unwrap()
+            .number_of_burn_in_samples();
+
+        for (_, extrinsics) in result.variables.values_mut() {
+            *extrinsics = extrinsics[num_burn_in..].to_vec();
         }
 
         result
