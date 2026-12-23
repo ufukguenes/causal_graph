@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use std::{collections::HashMap, fmt::Debug};
 
 use rand::{Rng, distr::Distribution};
 use rand_distr::Normal;
@@ -33,6 +33,7 @@ pub struct RandomVariable {
     distribution: Normal<f32>,
     num_samples: usize,
     num_burn_in_samples: usize,
+    interventions: Interventions,
 }
 
 impl RandomVariable {
@@ -62,6 +63,7 @@ impl RandomVariable {
             distribution,
             num_samples,
             num_burn_in_samples,
+            interventions: Interventions::default(),
         }
     }
 
@@ -120,13 +122,23 @@ impl RandomVariable {
         }
     }
 
+    pub fn set_interventions(&mut self, interventions: Interventions) {
+        self.interventions = interventions;
+    }
+
+    pub fn clear_interventions(&mut self) {
+        self.set_interventions(Interventions::default());
+    }
+
     /// assumes parents are always provided in the same order
-    fn calculate_extrinsic_data(
+    pub fn calculate_extrinsic_data(
         &self,
         parents_extrinsic: &[Vec<f32>],
         time_delays_per_parent: &[usize],
     ) -> Vec<f32> {
         // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
+
+        // todo is it correct that when i use this for interventions, i dont use the intervened value if the delay is not yet passed
         let mut extrinsic_data: Vec<f32> = Vec::default();
         for t in 0..self.total_samples() {
             let mut input: Vec<f32> = Vec::default();
@@ -148,7 +160,24 @@ impl RandomVariable {
     pub fn get_extrinsic_data(&self) -> &[f32] {
         &self.extrinsic_data[self.num_burn_in_samples..]
     }
-    pub(crate) fn all_values(&self) -> &[f32] {
+
+    pub fn get_intervention_extrinsic_data(&self) -> Vec<f32> {
+        let mut updated_extrinsics = Vec::default();
+
+        for (time_step, value) in self.get_extrinsic_data().iter().enumerate() {
+            let inter = self.interventions.0.get(&time_step);
+            let new_value = match inter {
+                Some(v) => *v,
+                None => *value,
+            };
+
+            updated_extrinsics.push(new_value);
+        }
+
+        updated_extrinsics
+    }
+
+    pub(crate) fn get_burn_in_and_extrinsic_data(&self) -> &[f32] {
         &self.extrinsic_data
     }
 
@@ -178,6 +207,7 @@ impl RandomVariable {
             distribution: self.distribution,
             num_samples: self.num_samples,
             num_burn_in_samples: self.num_burn_in_samples,
+            interventions: self.interventions.clone(),
         }
     }
 }
@@ -191,3 +221,7 @@ impl Debug for RandomVariable {
         }
     }
 }
+
+#[derive(Clone, Debug, Default)]
+/// time step -> intervention value
+pub struct Interventions(pub HashMap<usize, f32>);

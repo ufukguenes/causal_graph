@@ -8,7 +8,7 @@ use crate::{
     graph::{graph_config::CausalGraphConfig, graph_trait::GenerateGraph},
     influence::Influence,
     models::model_trait::Model,
-    random_variables::RandomVariable,
+    random_variables::{Interventions, RandomVariable},
 };
 use petgraph::{
     Direction, Graph,
@@ -33,12 +33,12 @@ impl<M: Model> ParentUpdate<M> {
     }
 }
 
-pub struct QueryResult {
+pub struct QueryResult<T> {
     /// random variable name and the sampled value
-    pub variables: HashMap<String, f32>,
+    pub variables: HashMap<NodeIndex, T>,
 }
 
-impl Debug for QueryResult {
+impl Debug for QueryResult<f32> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "QueryResult: ")?;
 
@@ -46,8 +46,29 @@ impl Debug for QueryResult {
 
         name_values.sort_unstable_by_key(|k| k.0);
 
-        for (name, value) in name_values {
-            writeln!(f, "{}: {:.2}", name, value)?;
+        for (id, value) in name_values {
+            writeln!(f, "{}: {:.2}", id.index(), value)?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Debug for QueryResult<Vec<f32>> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "QueryResult: ")?;
+
+        let mut name_values = self.variables.iter().collect::<Vec<_>>();
+
+        name_values.sort_unstable_by_key(|k| k.0);
+
+        for (id, values) in name_values {
+            writeln!(f, "{}: [", id.index())?;
+
+            for v in values {
+                write!(f, " {:.2}", v)?;
+            }
+            write!(f, " ]")?;
         }
 
         Ok(())
@@ -140,7 +161,7 @@ impl CausalGraph {
     fn get_parent_values(&self, parent_indices: &[NodeIndex]) -> Vec<Vec<f32>> {
         parent_indices
             .iter()
-            .map(|&i| self.graph[i].all_values().to_vec())
+            .map(|&i| self.graph[i].get_burn_in_and_extrinsic_data().to_vec())
             .collect()
     }
 
@@ -167,35 +188,85 @@ impl CausalGraph {
         node_idx: NodeIndex,
         time_step: usize,
         rng: &mut R,
-        cache: &mut QueryResult,
-    ) -> f32 {
+        cache: &mut QueryResult<f32>,
+    ) {
         let node_weight = self.graph.node_weight(node_idx).unwrap();
 
-        let cache_val = cache.variables.get(node_weight.get_name());
+        let cache_val = cache.variables.get(&node_idx);
 
-        match cache_val {
-            Some(v) => *v,
-            None => {
-                let parent_indices = self
-                    .graph
-                    .neighbors_directed(node_idx, Direction::Incoming)
-                    .collect::<Vec<_>>();
+        if cache_val.is_none() {
+            let parent_indices = self
+                .graph
+                .neighbors_directed(node_idx, Direction::Incoming)
+                .collect::<Vec<_>>();
 
-                let mut parent_values = Vec::default();
-                if !parent_indices.is_empty() {
-                    for parent_idx in parent_indices {
-                        let new_value = self.sample_recursive(parent_idx, time_step, rng, cache);
-                        parent_values.push(new_value);
-                    }
+            let mut parent_values = Vec::default();
+            if !parent_indices.is_empty() {
+                for parent_idx in parent_indices {
+                    self.sample_recursive(parent_idx, time_step, rng, cache);
+                    let new_value = cache.variables.get(&parent_idx).unwrap();
+                    parent_values.push(*new_value);
                 }
-                let new_sample = node_weight.sample(&parent_values, rng);
-
-                cache
-                    .variables
-                    .insert(node_weight.get_name().to_string(), new_sample);
-
-                new_sample
             }
+            let new_sample = node_weight.sample(&parent_values, rng);
+
+            cache.variables.insert(node_idx, new_sample);
+        }
+    }
+
+    fn re_evaluate_recursive(
+        &self,
+        node_idx: NodeIndex,
+        interventions: &HashMap<NodeIndex, Interventions>,
+        cache: &mut QueryResult<Vec<f32>>,
+    ) {
+        let node_weight = self.graph.node_weight(node_idx).unwrap();
+
+        let cache_val = cache.variables.get(&node_idx);
+
+        if cache_val.is_none() {
+            let parent_indices = self
+                .graph
+                .neighbors_directed(node_idx, Direction::Incoming)
+                .collect::<Vec<_>>();
+
+            // todo set intervention for roots,  and can i also set for non roots and get the interventions cleaner?
+            // do i even need to store interventions in the variable
+
+            let updated_extrinsics = if parent_indices.is_empty() {
+                node_weight.get_intervention_extrinsic_data().to_vec()
+            } else {
+                let mut parent_extrinsics = Vec::default();
+                for parent_idx in &parent_indices {
+                    self.re_evaluate_recursive(node_idx, interventions, cache);
+                    let new_extrinsics = cache.variables.get(parent_idx).unwrap();
+                    parent_extrinsics.push(new_extrinsics.clone());
+                }
+
+                let mut time_delays_per_parent = Vec::default();
+                for p in parent_indices {
+                    let e = self.graph.edges_connecting(p, node_idx).collect::<Vec<_>>();
+                    assert!(
+                        e.len() != 1,
+                        "num edges {}, there should be at leas one edge because there was a parent, and there should not me more than one edge as I don't allow duplicates but.",
+                        e.len()
+                    );
+                    time_delays_per_parent.push(e[0].weight().get_time_step_delay());
+                }
+                let mut new_extrinsics = node_weight
+                    .calculate_extrinsic_data(&parent_extrinsics, &time_delays_per_parent);
+
+                let interventions_for_this_node = interventions.get(&node_idx);
+                if let Some(inter) = interventions_for_this_node {
+                    for (time_step, new_value) in inter.0.iter() {
+                        new_extrinsics[*time_step] = *new_value;
+                    }
+                };
+
+                new_extrinsics
+            };
+
+            cache.variables.insert(node_idx, updated_extrinsics);
         }
     }
 
@@ -203,7 +274,7 @@ impl CausalGraph {
     /// and than recalculates the extrinsic values
     /// This is basically just drawing a value form the joint distribution over all variables
     /// you can also look at the extrinsic data at time step 't' if you want to keep the same noise
-    pub fn observational_query<R: Rng>(&self, time_step: usize, rng: &mut R) -> QueryResult {
+    pub fn observational_query<R: Rng>(&self, time_step: usize, rng: &mut R) -> QueryResult<f32> {
         // todo: generalize to time range?
         // todo: should i even allow to make an observational query at any time step?
 
@@ -218,9 +289,28 @@ impl CausalGraph {
         result
     }
 
-    pub fn initialize_intervention_query(&self) {}
+    pub fn interventional_query<R: Rng>(
+        &self,
+        time_step: usize,
+        interventions: Vec<Interventions>,
+        rng: &mut R,
+    ) {
+    }
 
-    pub fn initialize_counterfactual_query(&self) {}
+    pub fn counterfactual_query(
+        &self,
+        interventions: HashMap<NodeIndex, Interventions>,
+    ) -> QueryResult<Vec<f32>> {
+        let mut result = QueryResult {
+            variables: HashMap::default(),
+        };
+
+        for node_idx in self.graph.node_indices() {
+            self.re_evaluate_recursive(node_idx, &interventions, &mut result);
+        }
+
+        result
+    }
 
     /// this will clear previous interventions or counterfactuals
     pub fn clear_queries(&self) {}
