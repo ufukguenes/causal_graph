@@ -40,10 +40,14 @@ pub struct QueryResult {
 
 impl Debug for QueryResult {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "QueryResult: ")?;
+        writeln!(f, "QueryResult: ")?;
 
-        for (name, value) in self.variables.iter() {
-            write!(f, "{}: {:.2}, ", name, value)?;
+        let mut name_values = self.variables.iter().collect::<Vec<_>>();
+
+        name_values.sort_unstable_by_key(|k| k.0);
+
+        for (name, value) in name_values {
+            writeln!(f, "{}: {:.2}", name, value)?;
         }
 
         Ok(())
@@ -109,7 +113,8 @@ impl CausalGraph {
 
         let mut new_idxs = Vec::default();
 
-        let parents_extrinsic_data: Vec<_> = self.get_parent_extrinsic_data(&update.parent_indices);
+        let parents_extrinsic_data: Vec<_> = self.get_parent_values(&update.parent_indices);
+
         let child_node = self.graph.node_weight_mut(update.child_index).unwrap();
 
         let time_delays_per_parent: Vec<usize> = update
@@ -132,16 +137,10 @@ impl CausalGraph {
         new_idxs
     }
 
-    fn get_parent_extrinsic_data(&self, parent_indices: &[NodeIndex]) -> Vec<Vec<f32>> {
+    fn get_parent_values(&self, parent_indices: &[NodeIndex]) -> Vec<Vec<f32>> {
         parent_indices
             .iter()
-            .map(|&i| {
-                self.graph
-                    .node_weight(i)
-                    .unwrap()
-                    .get_extrinsic_data()
-                    .clone()
-            })
+            .map(|&i| self.graph[i].all_values().to_vec())
             .collect()
     }
 

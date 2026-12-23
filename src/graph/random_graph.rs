@@ -41,6 +41,7 @@ impl RandomCausalGraph {
             is_hidden,
             distr,
             config.time_steps,
+            config.number_of_burn_in_samples,
             &mut config.rng,
         )
     }

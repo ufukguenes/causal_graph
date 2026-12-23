@@ -8,13 +8,14 @@ pub struct CausalGraphConfig<R: Rng> {
     pub time_steps: usize, // todo we dont necessarily want time steps/ time series data (can i just set this to 0 or 1?)
     pub min_time_delay: usize,
     pub max_time_delay: usize,
+    pub number_of_burn_in_samples: usize,
     pub rng: R,
 }
 
 impl<R: Rng> CausalGraphConfig<R> {
     pub fn validate(&self) -> Result<(), String> {
-        if self.min_time_delay >= self.time_steps
-            || self.max_time_delay >= self.time_steps
+        if self.min_time_delay > self.time_steps
+            || self.max_time_delay > self.time_steps
             || self.min_time_delay > self.max_time_delay
         {
             Err(format!(
@@ -32,6 +33,7 @@ impl<R: Rng> CausalGraphConfig<R> {
         time_steps: usize,
         min_time_delay: usize,
         max_time_delay: usize,
+        number_of_burn_in_samples: usize,
     ) -> Self {
         let number_of_initial_nodes = rng_ext.random_range(1..50);
         let number_of_combined_nodes = rng_ext.random_range(1..50);
@@ -47,6 +49,7 @@ impl<R: Rng> CausalGraphConfig<R> {
             min_time_delay,
             max_time_delay,
             rng,
+            number_of_burn_in_samples,
         }
     }
 }

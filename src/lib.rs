@@ -26,6 +26,7 @@ mod tests {
             min_time_delay: 1,
             max_time_delay: 5,
             rng: StdRng::seed_from_u64(42),
+            number_of_burn_in_samples: 100,
         };
         CausalGraph::generate_graph::<_, Polynomial, RandomCausalGraph>(&mut config)
     }

@@ -12,8 +12,7 @@ pub trait Model: Send + Sync + 'static + Debug {
         let res = self._inner_apply(x);
 
         let scaler = self.get_scaler();
-        let normalized_result = scaler.normalize(res);
-        scaler.affine_transform(normalized_result)
+        scaler.scale(res)
     }
 
     fn get_input_dim(&self) -> usize;
@@ -25,14 +24,30 @@ pub trait Model: Send + Sync + 'static + Debug {
     fn get_scaler(&self) -> &Scaler;
 }
 
+#[derive(Debug)]
 pub struct Scaler {
     pub mean: f32,
     pub std_dev: f32,
-    pub scaling: f32,
     pub shift: f32,
+    pub scaling: f32,
 }
 
 impl Scaler {
+    pub fn new_from_data(x: &[f32], shift: f32, scaling: f32) -> Self {
+        let (mean, std_dev) = Self::calculate_mean_std_dev(x);
+
+        Scaler {
+            mean,
+            std_dev,
+            shift,
+            scaling,
+        }
+    }
+
+    pub fn scale(&self, x: f32) -> f32 {
+        self.affine_transform(self.normalize(x))
+    }
+
     fn normalize(&self, x: f32) -> f32 {
         (x - self.mean) / self.std_dev
     }

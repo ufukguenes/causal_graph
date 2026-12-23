@@ -23,8 +23,8 @@ use crate::models::model_trait::{Model, Scaler};
 pub struct RandomVariable {
     name: String,
     intrinsic_data: Vec<f32>,
-    intrinsic_mean: f32,
-    intrinsic_std_dev: f32,
+    mean: f32,
+    std_dev: f32,
     // only reuse on observational data, do not use for intervention or counterfactual
     extrinsic_data: Vec<f32>,
     is_hidden: bool,
@@ -32,6 +32,7 @@ pub struct RandomVariable {
     model: Option<Box<dyn Model>>,
     distribution: Normal<f32>,
     num_samples: usize,
+    num_burn_in_samples: usize,
 }
 
 impl RandomVariable {
@@ -40,21 +41,27 @@ impl RandomVariable {
         is_hidden: bool,
         distribution: Normal<f32>,
         num_samples: usize,
+        num_burn_in_samples: usize,
         rng: &mut R,
     ) -> Self {
-        let intrinsic_data: Vec<f32> = distribution.sample_iter(rng).take(num_samples).collect();
-        let (intrinsic_mean, intrinsic_std_dev) = Scaler::calculate_mean_std_dev(&intrinsic_data);
+        let intrinsic_data: Vec<f32> = distribution
+            .sample_iter(rng)
+            .take(num_burn_in_samples + num_samples)
+            .collect();
+
+        let (mean, std_dev) = Scaler::calculate_mean_std_dev(&intrinsic_data);
 
         RandomVariable {
             name: name.to_string(),
             intrinsic_data: intrinsic_data.clone(),
-            intrinsic_mean,
-            intrinsic_std_dev,
+            mean,
+            std_dev,
             extrinsic_data: intrinsic_data,
             is_hidden,
             model: None,
             distribution,
             num_samples,
+            num_burn_in_samples,
         }
     }
 
@@ -72,21 +79,24 @@ impl RandomVariable {
     pub fn update_model_and_recalculate<M: Model>(
         &mut self,
         new_model: M,
-        parents: &Vec<Vec<f32>>,
+        parents_extrinsic_and_burn_in: &[Vec<f32>],
         time_delays_per_parent: &[usize],
     ) {
+        assert!(
+            self.check_parent_size(parents_extrinsic_and_burn_in),
+            "parents do not have the same extrinsic length"
+        );
+
         self.model = Some(Box::new(new_model));
-        let new_extrinsic_data = self.recalculate_extrinsic_data(parents, time_delays_per_parent);
+        self.extrinsic_data =
+            self.calculate_extrinsic_data(parents_extrinsic_and_burn_in, time_delays_per_parent);
 
-        let (mean, std_dev) = Scaler::calculate_mean_std_dev(&new_extrinsic_data);
+        let new_scaler = Scaler::new_from_data(&self.extrinsic_data, self.mean, self.std_dev);
 
-        let new_scaler = Scaler {
-            mean,
-            std_dev,
-            scaling: self.intrinsic_mean,
-            shift: self.intrinsic_std_dev,
-        };
-
+        // todo: when using auto regressive i need to recalculate extrinsics again completely after setting the scaler
+        for x in &mut self.extrinsic_data {
+            *x = new_scaler.scale(*x);
+        }
         self.model.as_mut().unwrap().set_scaler(new_scaler);
     }
 
@@ -111,22 +121,16 @@ impl RandomVariable {
     }
 
     /// assumes parents are always provided in the same order
-    fn recalculate_extrinsic_data(
+    fn calculate_extrinsic_data(
         &self,
-
-        parents: &Vec<Vec<f32>>,
+        parents_extrinsic: &[Vec<f32>],
         time_delays_per_parent: &[usize],
     ) -> Vec<f32> {
-        assert!(
-            self.check_parent_size(parents),
-            "parents do not have the same length"
-        );
-
         // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
         let mut extrinsic_data: Vec<f32> = Vec::default();
-        for t in 0..self.num_samples {
+        for t in 0..self.total_samples() {
             let mut input: Vec<f32> = Vec::default();
-            for (i, p) in parents.iter().enumerate() {
+            for (i, p) in parents_extrinsic.iter().enumerate() {
                 let delay = time_delays_per_parent[i];
                 if t >= delay {
                     input.push(p[t - delay]);
@@ -141,17 +145,24 @@ impl RandomVariable {
         extrinsic_data
     }
 
-    pub fn get_extrinsic_data(&self) -> &Vec<f32> {
+    pub fn get_extrinsic_data(&self) -> &[f32] {
+        &self.extrinsic_data[self.num_burn_in_samples..]
+    }
+    pub(crate) fn all_values(&self) -> &[f32] {
         &self.extrinsic_data
     }
 
-    fn check_parent_size(&self, parents: &Vec<Vec<f32>>) -> bool {
+    fn check_parent_size(&self, parents: &[Vec<f32>]) -> bool {
         for p in parents {
-            if p.len() != self.num_samples {
+            if p.len() != self.total_samples() {
                 return false;
             }
         }
         true
+    }
+
+    fn total_samples(&self) -> usize {
+        self.num_burn_in_samples + self.num_samples
     }
 
     /// this sets the model to None
@@ -159,13 +170,14 @@ impl RandomVariable {
         RandomVariable {
             name: new_name.to_string(),
             intrinsic_data: self.intrinsic_data.clone(),
-            intrinsic_mean: self.intrinsic_mean,
-            intrinsic_std_dev: self.intrinsic_std_dev,
+            mean: self.mean,
+            std_dev: self.std_dev,
             extrinsic_data: self.extrinsic_data.clone(),
             is_hidden: self.is_hidden,
             model: None,
             distribution: self.distribution,
             num_samples: self.num_samples,
+            num_burn_in_samples: self.num_burn_in_samples,
         }
     }
 }
