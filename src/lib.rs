@@ -71,4 +71,19 @@ mod tests {
         println!("{:?}", result);
         assert!(true)
     }
+
+    #[test]
+    fn interventional_query() {
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let mut interventions = Interventions::default();
+        let mut new_values: HashMap<usize, f32> = HashMap::default();
+        new_values.insert(0, 2.0);
+        new_values.insert(6, 1.0);
+        interventions.0.insert(NodeIndex::new(0), new_values);
+        let result = GRAPH.interventional_query(interventions, &mut rng);
+
+        println!("{:?}", result);
+        assert!(true)
+    }
 }

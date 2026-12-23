@@ -19,7 +19,6 @@ pub struct RandomCausalGraph;
 //       if i want non scalar values i can express that by having multiple nodes in the graph)
 // todo: should i also add additive noise models? so polynomial(parents) + noise? currently i have polynomial(noise, parents)
 
-// todo: can i convert my graph to a intervention style graph (causal bayesian networks), currently i have SEM
 // todo: should i implement d-separation? and should i print the markov factorization and should i print the markov equivalence class?
 
 // other

@@ -5,11 +5,6 @@ use rand_distr::Normal;
 
 use crate::models::model_trait::{Model, Scaler};
 
-// todo: (next) add intervention and then recalculate,
-// be careful that when adding intervention we don't mess with the original intrinsic data, so that on copy the original data is copied, or just copy the intervened data?
-// also be careful because rescaling will hide the intervention because i currently recalculate by shifting the mean and std back to the original
-// but once the graph is finished and i do an intervention, i dont want to rescale anymore
-// for interventions just add a new vector with the new values, which are then preferred over the rescaled extrinsic data
 // todo: (next) maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 // todo: currently i only support normal distribution, because i didnt want to make it generic
 
@@ -88,8 +83,11 @@ impl RandomVariable {
         );
 
         self.model = Some(Box::new(new_model));
-        self.extrinsic_data =
-            self.calculate_extrinsic_data(parents_extrinsic_and_burn_in, time_delays_per_parent);
+        self.extrinsic_data = self.calculate_extrinsic_data(
+            parents_extrinsic_and_burn_in,
+            time_delays_per_parent,
+            None,
+        );
 
         let new_scaler = Scaler::new_from_data(&self.extrinsic_data, self.mean, self.std_dev);
 
@@ -105,8 +103,15 @@ impl RandomVariable {
     where
         Self: Sized,
     {
-        let intrinsic_sample = self.distribution.sample(rng);
+        let intrinsic_sample = self.sample_from_intrinsic(1, rng)[0];
         self.evaluate(intrinsic_sample, parents)
+    }
+
+    pub fn sample_from_intrinsic<R: Rng>(&self, num_samples: usize, rng: &mut R) -> Vec<f32> {
+        self.distribution
+            .sample_iter(rng)
+            .take(num_samples)
+            .collect()
     }
 
     pub fn evaluate(&self, intrinsic_sample: f32, parents: &[f32]) -> f32 {
@@ -125,6 +130,7 @@ impl RandomVariable {
         &self,
         parents_extrinsic: &[Vec<f32>],
         time_delays_per_parent: &[usize],
+        alternative_intrinsics: Option<&[f32]>,
     ) -> Vec<f32> {
         // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
 
@@ -141,7 +147,13 @@ impl RandomVariable {
                 }
             }
 
-            let res = self.evaluate(self.intrinsic_data[t], &input);
+            let intrinsic = match alternative_intrinsics {
+                Some(alt) => alt[t],
+                None => self.intrinsic_data[t],
+            };
+
+            let res = self.evaluate(intrinsic, &input);
+
             extrinsic_data.push(res);
         }
         extrinsic_data
@@ -164,7 +176,7 @@ impl RandomVariable {
         true
     }
 
-    fn total_samples(&self) -> usize {
+    pub fn total_samples(&self) -> usize {
         self.num_burn_in_samples + self.num_samples
     }
 
@@ -173,6 +185,7 @@ impl RandomVariable {
     }
 
     /// this sets the model to None
+    /// todo: maybe i dont want to share the intrinsic data and distribution, if i use sample_from_intrinsic for the intervention, its easy to uncover the hidden part
     pub fn to_unknown_node(&self, new_name: &str) -> RandomVariable {
         RandomVariable {
             name: new_name.to_string(),

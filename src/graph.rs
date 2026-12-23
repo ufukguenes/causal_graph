@@ -16,7 +16,7 @@ use petgraph::{
     dot::Dot,
     graph::{DiGraph, EdgeIndex, NodeIndex},
 };
-use rand::{Rng, RngExt};
+use rand::{Rng, RngExt, rngs::StdRng};
 
 pub struct ParentUpdate<M: Model> {
     pub parent_indices: Vec<NodeIndex>,
@@ -235,10 +235,11 @@ impl CausalGraph {
         }
     }
 
-    fn re_evaluate_recursive(
+    fn re_evaluate_recursive<R: Rng>(
         &self,
         node_idx: NodeIndex,
         interventions: &Interventions,
+        resample_intrinsics_from: &mut Option<&mut R>,
         cache: &mut QueryResult<Vec<f32>>,
     ) {
         let node_weight = self.graph.node_weight(node_idx).unwrap();
@@ -252,11 +253,22 @@ impl CausalGraph {
                 .collect::<Vec<_>>();
 
             let mut updated_extrinsics = if parent_indices.is_empty() {
-                node_weight.get_burn_in_and_extrinsic_data().to_vec()
+                match resample_intrinsics_from {
+                    Some(rng) => {
+                        let num_samples = node_weight.total_samples();
+                        node_weight.sample_from_intrinsic(num_samples, *rng)
+                    }
+                    None => node_weight.get_burn_in_and_extrinsic_data().to_vec(),
+                }
             } else {
                 let mut parent_extrinsics = Vec::default();
                 for parent_idx in &parent_indices {
-                    self.re_evaluate_recursive(*parent_idx, interventions, cache);
+                    self.re_evaluate_recursive(
+                        *parent_idx,
+                        interventions,
+                        resample_intrinsics_from,
+                        cache,
+                    );
                     let query_value = cache.variables.get(parent_idx).unwrap();
 
                     let mut extrinsics_with_burn_in = Vec::default();
@@ -277,7 +289,17 @@ impl CausalGraph {
                     );
                     time_delays_per_parent.push(e[0].weight().get_time_step_delay());
                 }
-                node_weight.calculate_extrinsic_data(&parent_extrinsics, &time_delays_per_parent)
+
+                let alternative_intrinsics = resample_intrinsics_from.as_mut().map(|rng| {
+                    let num_samples = node_weight.total_samples();
+                    node_weight.sample_from_intrinsic(num_samples, rng)
+                });
+
+                node_weight.calculate_extrinsic_data(
+                    &parent_extrinsics,
+                    &time_delays_per_parent,
+                    alternative_intrinsics.as_deref(),
+                )
             };
 
             let interventions_for_this_node = interventions.0.get(&node_idx);
@@ -333,10 +355,9 @@ impl CausalGraph {
             variables: HashMap::default(),
         };
 
-        // todo here i have to draw the intrinsic samples fresh
-        // for node_idx in self.graph.node_indices() {
-        //     self.re_evaluate_recursive(node_idx, &interventions, &mut result);
-        // }
+        for node_idx in self.graph.node_indices() {
+            self.re_evaluate_recursive(node_idx, &interventions, &mut Some(rng), &mut result);
+        }
 
         result
     }
@@ -347,7 +368,7 @@ impl CausalGraph {
         };
 
         for node_idx in self.graph.node_indices() {
-            self.re_evaluate_recursive(node_idx, &interventions, &mut result);
+            self.re_evaluate_recursive::<StdRng>(node_idx, &interventions, &mut None, &mut result);
         }
 
         result
