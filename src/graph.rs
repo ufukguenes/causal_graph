@@ -2,6 +2,8 @@ pub mod graph_config;
 pub mod graph_trait;
 pub mod random_graph;
 
+use std::{collections::HashMap, fmt::Debug};
+
 use crate::{
     graph::{graph_config::CausalGraphConfig, graph_trait::GenerateGraph},
     influence::Influence,
@@ -9,12 +11,12 @@ use crate::{
     random_variables::RandomVariable,
 };
 use petgraph::{
-    Graph,
+    Direction, Graph,
     algo::is_cyclic_directed,
     dot::Dot,
     graph::{DiGraph, EdgeIndex, NodeIndex},
 };
-use rand::RngExt;
+use rand::{Rng, RngExt};
 
 pub struct ParentUpdate<M: Model> {
     pub parent_indices: Vec<NodeIndex>,
@@ -28,6 +30,23 @@ impl<M: Model> ParentUpdate<M> {
         !(!self.parent_indices.is_sorted()
             || self.parent_indices.len() != self.edge_weights.len()
             || self.parent_indices.len() + 1 != self.new_model.get_input_dim())
+    }
+}
+
+pub struct QueryResult {
+    /// random variable name and the sampled value
+    pub variables: HashMap<String, f32>,
+}
+
+impl Debug for QueryResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "QueryResult: ")?;
+
+        for (name, value) in self.variables.iter() {
+            write!(f, "{}: {:.2}, ", name, value)?;
+        }
+
+        Ok(())
     }
 }
 
@@ -143,6 +162,69 @@ impl CausalGraph {
         );
         CausalGraph { graph: new_graph }
     }
+
+    fn sample_recursive<R: Rng>(
+        &self,
+        node_idx: NodeIndex,
+        time_step: usize,
+        rng: &mut R,
+        cache: &mut QueryResult,
+    ) -> f32 {
+        let node_weight = self.graph.node_weight(node_idx).unwrap();
+
+        let cache_val = cache.variables.get(node_weight.get_name());
+
+        match cache_val {
+            Some(v) => *v,
+            None => {
+                let parent_indices = self
+                    .graph
+                    .neighbors_directed(node_idx, Direction::Incoming)
+                    .collect::<Vec<_>>();
+
+                let mut parent_values = Vec::default();
+                if !parent_indices.is_empty() {
+                    for parent_idx in parent_indices {
+                        let new_value = self.sample_recursive(parent_idx, time_step, rng, cache);
+                        parent_values.push(new_value);
+                    }
+                }
+                let new_sample = node_weight.sample(&parent_values, rng);
+
+                cache
+                    .variables
+                    .insert(node_weight.get_name().to_string(), new_sample);
+
+                new_sample
+            }
+        }
+    }
+
+    /// This draws a new random value from all variables in the graph
+    /// and than recalculates the extrinsic values
+    /// This is basically just drawing a value form the joint distribution over all variables
+    /// you can also look at the extrinsic data at time step 't' if you want to keep the same noise
+    pub fn observational_query<R: Rng>(&self, time_step: usize, rng: &mut R) -> QueryResult {
+        // todo: generalize to time range?
+        // todo: should i even allow to make an observational query at any time step?
+
+        let mut result = QueryResult {
+            variables: HashMap::default(),
+        };
+
+        for node_idx in self.graph.node_indices() {
+            self.sample_recursive(node_idx, time_step, rng, &mut result);
+        }
+
+        result
+    }
+
+    pub fn initialize_intervention_query(&self) {}
+
+    pub fn initialize_counterfactual_query(&self) {}
+
+    /// this will clear previous interventions or counterfactuals
+    pub fn clear_queries(&self) {}
 }
 
 impl CausalGraph {
