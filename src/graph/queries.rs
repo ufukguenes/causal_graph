@@ -1,7 +1,6 @@
 use std::{collections::HashMap, fmt::Debug};
 
 use petgraph::graph::NodeIndex;
-use rand::Rng;
 
 /// Regarding calculation the types are similar
 /// 1. Observational and Interventional query are the same, if the set of interventions is empty
@@ -9,7 +8,7 @@ use rand::Rng;
 /// 3. Observational and Counterfactual query are the same, if the set of interventions is empty
 ///
 /// when we (regarding each 2. an 3.) either don't draw new noise for both or we draw fresh noise for both
-pub enum QueryType<R: Rng> {
+pub enum QueryType<R> {
     Observational(R),
     Interventional(Interventions, R),
     Counterfactual(Interventions),
