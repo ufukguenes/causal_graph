@@ -12,7 +12,7 @@ mod tests {
 
     use crate::{
         graph::{
-            CausalGraph, Interventions, graph_config::CausalGraphConfig,
+            causal_graph::CausalGraph, graph_config::CausalGraphConfig, queries::Interventions,
             random_graph::RandomCausalGraph,
         },
         models::polynomial::Polynomial,
