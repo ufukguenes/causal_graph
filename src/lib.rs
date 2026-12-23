@@ -54,8 +54,8 @@ mod tests {
     #[test]
     fn observational_query() {
         let mut rng = StdRng::seed_from_u64(42);
-        let result = GRAPH.observational_query(0, &mut rng);
-
+        let result = GRAPH.observational_query(&mut rng);
+        println!("{:?}", result);
         assert!(true)
     }
 
