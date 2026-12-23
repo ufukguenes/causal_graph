@@ -17,10 +17,14 @@ impl<R: Rng> CausalGraphConfig<R> {
         if self.min_time_delay > self.time_steps
             || self.max_time_delay > self.time_steps
             || self.min_time_delay > self.max_time_delay
+            || self.number_of_burn_in_samples >= self.max_time_delay
         {
             Err(format!(
-                "minimum or maximum time delay to large for selected time_steps: {}, min_time_delay: {}, max_time_delay {}",
-                self.time_steps, self.min_time_delay, self.max_time_delay,
+                "minimum or maximum time delay to large for selected time_steps: {}, min_time_delay: {}, max_time_delay {}, those should always be less or equal to the number of num_burn_in_samples {}",
+                self.time_steps,
+                self.min_time_delay,
+                self.max_time_delay,
+                self.number_of_burn_in_samples
             ))
         } else {
             Ok(())
