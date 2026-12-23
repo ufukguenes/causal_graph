@@ -96,16 +96,6 @@ impl RandomVariable {
         self.model.as_mut().unwrap().set_scaler(new_scaler);
     }
 
-    /// assumes parents are always provided in the same order
-    /// this needs the parents with the proper time delay
-    pub fn sample<R: Rng>(&self, parents: &[f32], rng: &mut R) -> f32
-    where
-        Self: Sized,
-    {
-        let intrinsic_sample = self.sample_from_intrinsic(1, rng)[0];
-        self.evaluate(intrinsic_sample, parents)
-    }
-
     pub fn sample_from_intrinsic<R: Rng>(&self, num_samples: usize, rng: &mut R) -> Vec<f32> {
         self.distribution
             .sample_iter(rng)

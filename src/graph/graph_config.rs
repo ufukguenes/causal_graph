@@ -12,7 +12,7 @@ pub struct CausalGraphConfig<R: Rng> {
     pub rng: R,
 }
 
-impl<R: Rng> CausalGraphConfig<R> {
+impl<R: RngExt> CausalGraphConfig<R> {
     pub fn validate(&self) -> Result<(), String> {
         if self.min_time_delay > self.time_steps
             || self.max_time_delay > self.time_steps
@@ -31,18 +31,17 @@ impl<R: Rng> CausalGraphConfig<R> {
         }
     }
 
-    pub fn random_config<Re: RngExt>(
-        rng_ext: &mut Re,
-        rng: R,
+    pub fn random_config(
+        mut rng: R,
         time_steps: usize,
         min_time_delay: usize,
         max_time_delay: usize,
         number_of_burn_in_samples: usize,
     ) -> Self {
-        let number_of_initial_nodes = rng_ext.random_range(1..50);
-        let number_of_combined_nodes = rng_ext.random_range(1..50);
-        let number_of_hidden_confounders = rng_ext.random_range(1..50);
-        let max_number_of_parents = rng_ext.random_range(1..50);
+        let number_of_initial_nodes = rng.random_range(1..50);
+        let number_of_combined_nodes = rng.random_range(1..50);
+        let number_of_hidden_confounders = rng.random_range(1..50);
+        let max_number_of_parents = rng.random_range(1..50);
 
         CausalGraphConfig {
             number_of_initial_nodes,
