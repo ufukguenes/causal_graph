@@ -63,9 +63,9 @@ mod tests {
     fn counterfactual_query() {
         let mut interventions = Interventions::default();
         let mut new_values: HashMap<usize, f32> = HashMap::default();
-        new_values.insert(0, 1.0);
-        new_values.insert(6, 2.0);
-        interventions.0.insert(NodeIndex::new(1), new_values);
+        new_values.insert(0, 2.0);
+        new_values.insert(6, 1.0);
+        interventions.0.insert(NodeIndex::new(0), new_values);
         let result = GRAPH.counterfactual_query(interventions);
 
         println!("{:?}", result);

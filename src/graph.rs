@@ -38,20 +38,26 @@ impl<M: Model> ParentUpdate<M> {
 pub struct Interventions(pub HashMap<NodeIndex, HashMap<usize, f32>>);
 
 pub struct QueryResult<T> {
-    /// random variable name and the sampled value
-    pub variables: HashMap<NodeIndex, (String, T)>,
+    /// random variable index, name and the sampled value(s) with burn in and without burn in
+    variables: HashMap<NodeIndex, QueryValue<T>>,
 }
 
 impl Debug for QueryResult<f32> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "QueryResult: ")?;
 
-        let mut name_values = self.variables.iter().collect::<Vec<_>>();
+        let mut result = self.variables.iter().collect::<Vec<_>>();
 
-        name_values.sort_unstable_by_key(|k| k.0);
+        result.sort_unstable_by_key(|k| k.0);
 
-        for (id, (name, value)) in name_values {
-            writeln!(f, "idx: {}, {} {:.2}", id.index(), name, value)?;
+        for (id, value) in result {
+            writeln!(
+                f,
+                "idx: {}, {} {:.2}",
+                id.index(),
+                value.variable_name,
+                value.extrinsic_values
+            )?;
         }
 
         Ok(())
@@ -62,14 +68,14 @@ impl Debug for QueryResult<Vec<f32>> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "QueryResult: ")?;
 
-        let mut name_values = self.variables.iter().collect::<Vec<_>>();
+        let mut result = self.variables.iter().collect::<Vec<_>>();
 
-        name_values.sort_unstable_by_key(|k| k.0);
+        result.sort_unstable_by_key(|k| k.0);
 
-        for (id, (name, values)) in name_values {
-            write!(f, "idx {}: {} [", id.index(), name)?;
+        for (id, value) in result {
+            write!(f, "idx {}: {} [", id.index(), value.variable_name)?;
 
-            for v in values {
+            for v in &value.extrinsic_values {
                 write!(f, " {:.2}", v)?;
             }
             writeln!(f, " ]")?;
@@ -77,6 +83,12 @@ impl Debug for QueryResult<Vec<f32>> {
 
         Ok(())
     }
+}
+
+struct QueryValue<T> {
+    variable_name: String,
+    extrinsic_values: T,
+    burn_in_values: Option<T>,
 }
 
 pub struct CausalGraph {
@@ -208,15 +220,18 @@ impl CausalGraph {
             if !parent_indices.is_empty() {
                 for parent_idx in parent_indices {
                     self.sample_recursive(parent_idx, time_step, rng, cache);
-                    let (_, new_value) = cache.variables.get(&parent_idx).unwrap();
-                    parent_values.push(*new_value);
+                    let query_value = cache.variables.get(&parent_idx).unwrap();
+                    parent_values.push(query_value.extrinsic_values);
                 }
             }
             let new_sample = node_weight.sample(&parent_values, rng);
 
-            cache
-                .variables
-                .insert(node_idx, (node_weight.get_name().to_string(), new_sample));
+            let query_value = QueryValue {
+                variable_name: node_weight.get_name().to_string(),
+                extrinsic_values: new_sample,
+                burn_in_values: None,
+            };
+            cache.variables.insert(node_idx, query_value);
         }
     }
 
@@ -242,8 +257,14 @@ impl CausalGraph {
                 let mut parent_extrinsics = Vec::default();
                 for parent_idx in &parent_indices {
                     self.re_evaluate_recursive(*parent_idx, interventions, cache);
-                    let (_, new_extrinsics) = cache.variables.get(parent_idx).unwrap();
-                    parent_extrinsics.push(new_extrinsics.clone());
+                    let query_value = cache.variables.get(parent_idx).unwrap();
+
+                    let mut extrinsics_with_burn_in = Vec::default();
+                    extrinsics_with_burn_in
+                        .append(&mut query_value.burn_in_values.as_ref().unwrap().clone());
+                    extrinsics_with_burn_in.append(&mut query_value.extrinsic_values.clone());
+
+                    parent_extrinsics.push(extrinsics_with_burn_in);
                 }
 
                 let mut time_delays_per_parent = Vec::default();
@@ -268,10 +289,17 @@ impl CausalGraph {
                 }
             };
 
-            cache.variables.insert(
-                node_idx,
-                (node_weight.get_name().to_string(), updated_extrinsics),
-            );
+            let extrinsic_values =
+                updated_extrinsics[node_weight.number_of_burn_in_samples()..].to_vec();
+            let burn_in_values =
+                Some(updated_extrinsics[..node_weight.number_of_burn_in_samples()].to_vec());
+            let query_value = QueryValue {
+                variable_name: node_weight.get_name().to_string(),
+                extrinsic_values,
+                burn_in_values,
+            };
+
+            cache.variables.insert(node_idx, query_value);
         }
     }
 
@@ -309,16 +337,6 @@ impl CausalGraph {
 
         for node_idx in self.graph.node_indices() {
             self.re_evaluate_recursive(node_idx, &interventions, &mut result);
-        }
-
-        let num_burn_in = self
-            .graph
-            .node_weight(NodeIndex::new(0))
-            .unwrap()
-            .number_of_burn_in_samples();
-
-        for (_, extrinsics) in result.variables.values_mut() {
-            *extrinsics = extrinsics[num_burn_in..].to_vec();
         }
 
         result

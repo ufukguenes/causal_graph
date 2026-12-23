@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt::Debug};
+use std::fmt::Debug;
 
 use rand::{Rng, distr::Distribution};
 use rand_distr::Normal;
