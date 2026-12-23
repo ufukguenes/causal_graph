@@ -1,6 +1,6 @@
 use std::fmt::Debug;
 
-use crate::models::model_trait::Model;
+use crate::models::model_trait::{Model, Scaler};
 use rand::RngExt;
 
 struct PolynomialTerm {
@@ -11,6 +11,7 @@ struct PolynomialTerm {
 pub struct Polynomial {
     terms: Vec<PolynomialTerm>,
     input_dim: usize,
+    scaler: Scaler,
 }
 
 impl Polynomial {
@@ -45,10 +46,19 @@ impl Model for Polynomial {
             });
         }
 
-        Polynomial { terms, input_dim }
+        let scaler = Scaler::default();
+        Polynomial {
+            terms,
+            input_dim,
+            scaler,
+        }
     }
 
-    fn apply(&self, x: &[f32]) -> f32 {
+    fn get_input_dim(&self) -> usize {
+        self.input_dim
+    }
+
+    fn _inner_apply(&self, x: &[f32]) -> f32 {
         self.assert_dim(x);
 
         let mut result = 0.0;
@@ -63,8 +73,12 @@ impl Model for Polynomial {
         result
     }
 
-    fn get_input_dim(&self) -> usize {
-        self.input_dim
+    fn set_scaler(&mut self, scaler: Scaler) {
+        self.scaler = scaler
+    }
+
+    fn get_scaler(&self) -> &Scaler {
+        &self.scaler
     }
 }
 

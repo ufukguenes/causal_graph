@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use rand::{Rng, distr::Distribution};
 use rand_distr::Normal;
 
-use crate::models::model_trait::Model;
+use crate::models::model_trait::{Model, Scaler};
 
 // todo: (next) add intervention and then recalculate,
 // be careful that when adding intervention we don't mess with the original intrinsic data, so that on copy the original data is copied, or just copy the intervened data?
@@ -12,8 +12,6 @@ use crate::models::model_trait::Model;
 // for interventions just add a new vector with the new values, which are then preferred over the rescaled extrinsic data
 // todo: (next) maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 // todo: currently i only support normal distribution, because i didnt want to make it generic
-
-// todo: i removed the rescaling, i have to move that somehow into the model, so that the values dont explode
 
 // todo: (next) should i change time_delay behavior? instead of using 0 for the parents, should i wait until all parents have reached their delay and only then start calculating? If i use 0 i assume that for the corresponding parent that the sample drawn at that value happens to be zero i.e. 0 = x ~ P(X) but that does not need to be
 
@@ -25,6 +23,8 @@ use crate::models::model_trait::Model;
 pub struct RandomVariable {
     name: String,
     intrinsic_data: Vec<f32>,
+    intrinsic_mean: f32,
+    intrinsic_std_dev: f32,
     // only reuse on observational data, do not use for intervention or counterfactual
     extrinsic_data: Vec<f32>,
     is_hidden: bool,
@@ -43,10 +43,13 @@ impl RandomVariable {
         rng: &mut R,
     ) -> Self {
         let intrinsic_data: Vec<f32> = distribution.sample_iter(rng).take(num_samples).collect();
+        let (intrinsic_mean, intrinsic_std_dev) = Scaler::calculate_mean_std_dev(&intrinsic_data);
 
         RandomVariable {
             name: name.to_string(),
             intrinsic_data: intrinsic_data.clone(),
+            intrinsic_mean,
+            intrinsic_std_dev,
             extrinsic_data: intrinsic_data,
             is_hidden,
             model: None,
@@ -64,14 +67,27 @@ impl RandomVariable {
     }
 
     /// assumes parents are always provided in the same order
+    /// normalizes and rescales the extrinsic data to have the same mean and std_dev as the intrinsic_data
+    /// and updates the models scaler to match
     pub fn update_model_and_recalculate<M: Model>(
         &mut self,
         new_model: M,
         parents: &Vec<Vec<f32>>,
         time_delays_per_parent: &[usize],
     ) {
-        self.update_model(new_model);
-        self.recalculate_extrinsic_data(parents, time_delays_per_parent);
+        self.model = Some(Box::new(new_model));
+        let new_extrinsic_data = self.recalculate_extrinsic_data(parents, time_delays_per_parent);
+
+        let (mean, std_dev) = Scaler::calculate_mean_std_dev(&new_extrinsic_data);
+
+        let new_scaler = Scaler {
+            mean,
+            std_dev,
+            scaling: self.intrinsic_mean,
+            shift: self.intrinsic_std_dev,
+        };
+
+        self.model.as_mut().unwrap().set_scaler(new_scaler);
     }
 
     /// assumes parents are always provided in the same order
@@ -94,16 +110,13 @@ impl RandomVariable {
         }
     }
 
-    fn update_model<M: Model>(&mut self, new_model: M) {
-        self.model = Some(Box::new(new_model));
-    }
-
     /// assumes parents are always provided in the same order
     fn recalculate_extrinsic_data(
-        &mut self,
+        &self,
+
         parents: &Vec<Vec<f32>>,
         time_delays_per_parent: &[usize],
-    ) {
+    ) -> Vec<f32> {
         assert!(
             self.check_parent_size(parents),
             "parents do not have the same length"
@@ -125,6 +138,7 @@ impl RandomVariable {
             let res = self.evaluate(self.intrinsic_data[t], &input);
             extrinsic_data.push(res);
         }
+        extrinsic_data
     }
 
     pub fn get_extrinsic_data(&self) -> &Vec<f32> {
@@ -145,6 +159,8 @@ impl RandomVariable {
         RandomVariable {
             name: new_name.to_string(),
             intrinsic_data: self.intrinsic_data.clone(),
+            intrinsic_mean: self.intrinsic_mean,
+            intrinsic_std_dev: self.intrinsic_std_dev,
             extrinsic_data: self.extrinsic_data.clone(),
             is_hidden: self.is_hidden,
             model: None,
