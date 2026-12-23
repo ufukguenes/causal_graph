@@ -5,7 +5,7 @@ pub struct CausalGraphConfig<R: Rng> {
     pub number_of_combined_nodes: usize,
     pub number_of_hidden_confounders: usize,
     pub max_number_of_parents: usize,
-    pub time_steps: usize, // todo we dont necessarily want time steps/ time series data (can i just set this to 0 or 1?)
+    pub time_steps: usize,
     pub min_time_delay: usize,
     pub max_time_delay: usize,
     pub number_of_burn_in_samples: usize,

@@ -11,21 +11,23 @@ use crate::{
 
 pub struct RandomCausalGraph;
 
-// regarding Models:
+// regarding time
 // todo: (next) all effects are only depended on the a specific time step, maybe we want a window that is adjustable per variable? but we do have time delay for now
+// todo: regarding DAG, i dont even allow feedback over time like X(t_0)-> Y(t_1) -> X(t_2) i only have X(t_0..t_n) -> Y(t_i..T_N) where i is the delay
+
+// regarding Models:
 // todo: the models (linear and polynomial) and random variables have fixed possible parameters, maybe we want to allow sampling from a customizable range
 // todo: (next) i now generalized the models from f(p_1) + f(p_2) ... for parents p_i to f(p_1, p_2, ....), they still only produce scalar output, that need to be changed later.
 //      (update, I actually dont think i need to do this, as i always sample from probability distributions that return scalar,
 //       if i want non scalar values i can express that by having multiple nodes in the graph)
 // todo: should i also add additive noise models? so polynomial(parents) + noise? currently i have polynomial(noise, parents)
 
-// todo: should i implement d-separation? and should i print the markov factorization and should i print the markov equivalence class?
-
 // other
 // todo: This is currently DAG, but i maybe also want Non acyclic graphs, add toggle to switch between these two
-// todo: regarding DAG, i dont even allow feedback over time like X(t_0)-> Y(t_1) -> X(t_2) i only have X(t_0..t_n) -> Y(t_i..T_N) where i is the delay
 // todo: currently it is not guaranteed that hidden nodes get children
 // todo: remove asserts and unwraps
+// todo: should i implement d-separation? and should i print the markov factorization and should i print the markov equivalence class?
+
 impl RandomCausalGraph {
     fn random_node<R: RngExt>(
         name: &str,

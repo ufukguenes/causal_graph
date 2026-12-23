@@ -9,6 +9,7 @@ use crate::models::model_trait::{Model, Scaler};
 // todo: currently i only support normal distribution, because i didnt want to make it generic
 
 // todo: (next) should i change time_delay behavior? instead of using 0 for the parents, should i wait until all parents have reached their delay and only then start calculating? If i use 0 i assume that for the corresponding parent that the sample drawn at that value happens to be zero i.e. 0 = x ~ P(X) but that does not need to be
+// i think this is fixed because i now have burn in, but i still can wait until all parents are non zero
 
 /// If the variable is a root node we draw N samples X ~ P_X, where X is the extrinsic data, its always the exogenous data, if its observable depends on if the node is hidden or not
 /// If the variable is a child of other nodes we draw noise U_X ~ P_U but the extrinsic data is then a function f(U_X, pa_X) with pa_X the extrinsic data from the parents of X
