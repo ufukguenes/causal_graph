@@ -22,8 +22,6 @@ use crate::models::model_trait::Model;
 /// so the child always has non-observable intrinsic data (the exogenous variable) which is never its own node in the graph, but the observable/ endogenous/ extrinsic data is something else
 /// we then draw N samples X ~ P(U_X, pa_X) pa_X being the hidden and observable parents
 /// as we have SEMs we then calculate the extrinsic values by defining x:= f(P(U_X, pa_X)) and inserting the intrinsic noise and the extrinsic values of the parent
-///
-/// if you provide no  distribution from which to sample, the intrinsic values will always be zero
 pub struct RandomVariable {
     name: String,
     intrinsic_data: Vec<f32>,
@@ -142,7 +140,7 @@ impl RandomVariable {
         true
     }
 
-    /// this sets the model to None, the distribution does not need to be reset, as it is not publicly exposed
+    /// this sets the model to None
     pub fn to_unknown_node(&self, new_name: &str) -> RandomVariable {
         RandomVariable {
             name: new_name.to_string(),
