@@ -12,7 +12,9 @@ mod tests {
 
     use crate::{
         graph::{
-            causal_graph::CausalGraph, graph_config::CausalGraphConfig, queries::Interventions,
+            causal_graph::CausalGraph,
+            graph_config::CausalGraphConfig,
+            queries::{Interventions, QueryType},
             random_graph::RandomCausalGraph,
         },
         models::polynomial::Polynomial,
@@ -53,8 +55,11 @@ mod tests {
 
     #[test]
     fn observational_query() {
-        let mut rng = StdRng::seed_from_u64(42);
-        let result = GRAPH.observational_query(&mut rng);
+        let rng = StdRng::seed_from_u64(42);
+
+        let mut query = QueryType::Observational(rng);
+
+        let result = GRAPH.run_query(&mut query);
         println!("{:?}", result);
         assert!(true)
     }
@@ -66,7 +71,10 @@ mod tests {
         new_values.insert(0, 2.0);
         new_values.insert(6, 1.0);
         interventions.0.insert(NodeIndex::new(0), new_values);
-        let result = GRAPH.counterfactual_query(interventions);
+
+        let mut query = QueryType::<StdRng>::Counterfactual(interventions);
+
+        let result = GRAPH.run_query(&mut query);
 
         println!("{:?}", result);
         assert!(true)
@@ -74,14 +82,17 @@ mod tests {
 
     #[test]
     fn interventional_query() {
-        let mut rng = StdRng::seed_from_u64(42);
+        let rng = StdRng::seed_from_u64(42);
 
         let mut interventions = Interventions::default();
         let mut new_values: HashMap<usize, f32> = HashMap::default();
         new_values.insert(0, 2.0);
         new_values.insert(6, 1.0);
         interventions.0.insert(NodeIndex::new(0), new_values);
-        let result = GRAPH.interventional_query(interventions, &mut rng);
+
+        let mut query = QueryType::<StdRng>::Interventional(interventions, rng);
+
+        let result = GRAPH.run_query(&mut query);
 
         println!("{:?}", result);
         assert!(true)

@@ -1,10 +1,10 @@
-use std::{collections::HashMap, fmt::Debug};
+use std::collections::HashMap;
 
 use crate::{
     graph::{
         graph_config::CausalGraphConfig,
         graph_trait::GenerateGraph,
-        queries::{Interventions, QueryResult, QueryValue},
+        queries::{Interventions, QueryResult, QueryType, QueryValue},
     },
     influence::Influence,
     models::model_trait::Model,
@@ -16,7 +16,7 @@ use petgraph::{
     dot::Dot,
     graph::{DiGraph, EdgeIndex, NodeIndex},
 };
-use rand::{Rng, RngExt, rngs::StdRng};
+use rand::{Rng, RngExt};
 
 pub struct ParentUpdate<M: Model> {
     pub parent_indices: Vec<NodeIndex>,
@@ -227,61 +227,20 @@ impl CausalGraph {
 
     // todo: maybe for the queries i dont want to return a scalar but a list of random variables from which the user can sample form themselves
 
-    /// This draws a new random value from all variables in the graph
-    /// and than recalculates the extrinsic values
-    /// This is basically just drawing a value form the joint distribution over all variables
-    /// you can also look at the extrinsic data at time step 't' if you want to keep the same noise
-    ///
-    /// Observational and Interventional query are the same, if the set of interventions is empty
-    /// Observational and Counterfactual query are the same, if the set of interventions is empty
-    /// and we either don't draw new noise for both or  we draw fresh noise for both
-    pub fn observational_query<R: Rng>(&self, rng: &mut R) -> QueryResult {
+    pub fn run_query<R: Rng>(&self, query: &mut QueryType<R>) -> QueryResult {
         let mut result = QueryResult {
             variables: HashMap::default(),
         };
 
-        for node_idx in self.graph.node_indices() {
-            self.re_evaluate_recursive(
-                node_idx,
-                &Interventions::default(),
-                &mut Some(rng),
-                &mut result,
-            );
-        }
+        let (interventions, mut rng): (&Interventions, Option<&mut R>) = match query {
+            QueryType::Observational(rng) => (&Interventions::default(), Some(rng)),
+            QueryType::Interventional(interventions, rng) => (interventions, Some(rng)),
 
-        result
-    }
-
-    /// Observational and Interventional query are the same, if the set of interventions is empty
-    /// Interventional and Counterfactual query are the same, if the set of interventions is the same
-    /// and we either don't draw new noise for both or  we draw fresh noise for both
-    pub fn interventional_query<R: Rng>(
-        &self,
-        interventions: Interventions,
-        rng: &mut R,
-    ) -> QueryResult {
-        let mut result = QueryResult {
-            variables: HashMap::default(),
+            QueryType::Counterfactual(interventions) => (interventions, None),
         };
 
         for node_idx in self.graph.node_indices() {
-            self.re_evaluate_recursive(node_idx, &interventions, &mut Some(rng), &mut result);
-        }
-
-        result
-    }
-
-    /// 1. Interventional and Counterfactual query are the same, if the set of interventions is the same
-    /// 2. Observational and Counterfactual query are the same, if the set of interventions is empty
-    ///
-    /// when we (regarding each 1. an 2.) either don't draw new noise for both or  we draw fresh noise for both
-    pub fn counterfactual_query(&self, interventions: Interventions) -> QueryResult {
-        let mut result = QueryResult {
-            variables: HashMap::default(),
-        };
-
-        for node_idx in self.graph.node_indices() {
-            self.re_evaluate_recursive::<StdRng>(node_idx, &interventions, &mut None, &mut result);
+            self.re_evaluate_recursive::<R>(node_idx, interventions, &mut rng, &mut result);
         }
 
         result
