@@ -303,6 +303,8 @@ impl CausalGraph {
         }
     }
 
+    // todo: maybe for the queries i dont want to return a scalar but a list of random variables from which the user can sample form themselves
+
     /// This draws a new random value from all variables in the graph
     /// and than recalculates the extrinsic values
     /// This is basically just drawing a value form the joint distribution over all variables
@@ -324,10 +326,19 @@ impl CausalGraph {
 
     pub fn interventional_query<R: Rng>(
         &self,
-        time_step: usize,
         interventions: Interventions,
         rng: &mut R,
-    ) {
+    ) -> QueryResult<Vec<f32>> {
+        let mut result = QueryResult {
+            variables: HashMap::default(),
+        };
+
+        // todo here i have to draw the intrinsic samples fresh
+        // for node_idx in self.graph.node_indices() {
+        //     self.re_evaluate_recursive(node_idx, &interventions, &mut result);
+        // }
+
+        result
     }
 
     pub fn counterfactual_query(&self, interventions: Interventions) -> QueryResult<Vec<f32>> {
