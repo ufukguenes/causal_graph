@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use rand::RngExt;
 
-pub trait Model: Send + Sync + 'static + Debug {
+pub trait Model: Send + Sync + 'static + Debug + ModelClone {
     fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self
     where
         Self: Sized;
@@ -24,7 +24,23 @@ pub trait Model: Send + Sync + 'static + Debug {
     fn get_scaler(&self) -> &Scaler;
 }
 
-#[derive(Debug)]
+impl Clone for Box<dyn Model> {
+    fn clone(&self) -> Self {
+        (**self).clone_box()
+    }
+}
+
+pub trait ModelClone {
+    fn clone_box(&self) -> Box<dyn Model>;
+}
+
+impl<T: Model + Clone> ModelClone for T {
+    fn clone_box(&self) -> Box<dyn Model> {
+        Box::new(self.clone())
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct Scaler {
     pub mean: f32,
     pub std_dev: f32,

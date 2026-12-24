@@ -1,5 +1,6 @@
 use std::fmt::Debug;
 
+#[derive(Clone)]
 pub struct Influence {
     time_step_delay: usize,
 }

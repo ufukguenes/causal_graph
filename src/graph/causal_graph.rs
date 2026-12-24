@@ -33,6 +33,7 @@ impl<M: Model> ParentUpdate<M> {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct CausalGraph {
     graph: DiGraph<RandomVariable, Influence>,
 }

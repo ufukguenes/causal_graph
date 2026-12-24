@@ -13,6 +13,8 @@ use crate::models::model_trait::{Model, Scaler};
 /// so the child always has non-observable intrinsic data (the exogenous variable) which is never its own node in the graph, but the observable/ endogenous/ extrinsic data is something else
 /// we then draw N samples X ~ P(U_X, pa_X) pa_X being the hidden and observable parents
 /// as we have SEMs we then calculate the extrinsic values by defining x:= f(P(U_X, pa_X)) and inserting the intrinsic noise and the extrinsic values of the parent
+
+#[derive(Clone)]
 pub struct RandomVariable {
     name: String,
     intrinsic_data: Vec<f32>,

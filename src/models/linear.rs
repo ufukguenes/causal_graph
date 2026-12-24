@@ -2,6 +2,7 @@ use crate::models::model_trait::{Model, Scaler};
 use rand::RngExt;
 use std::fmt::Debug;
 
+#[derive(Clone)]
 pub struct LinearModel {
     ms: Vec<f32>,
     b: f32,

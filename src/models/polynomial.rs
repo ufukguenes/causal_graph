@@ -3,11 +3,13 @@ use std::fmt::Debug;
 use crate::models::model_trait::{Model, Scaler};
 use rand::RngExt;
 
+#[derive(Debug, Clone)]
 struct PolynomialTerm {
     parameter: f32,
     exponents: Vec<f32>,
 }
 
+#[derive(Clone)]
 pub struct Polynomial {
     terms: Vec<PolynomialTerm>,
     input_dim: usize,
