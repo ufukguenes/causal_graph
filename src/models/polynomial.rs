@@ -1,12 +1,12 @@
 use std::fmt::Debug;
 
 use crate::models::model_trait::{Model, RandomModel};
-use rand::RngExt;
+use rand::{RngExt, seq::SliceRandom};
 
 #[derive(Debug, Clone)]
 struct PolynomialTerm {
     parameter: f32,
-    exponents: Vec<f32>,
+    exponents: Vec<i32>,
 }
 
 #[derive(Clone)]
@@ -25,6 +25,38 @@ impl Polynomial {
             self.terms[0].exponents.len(),
         );
     }
+
+    /// sample exponents ensuring each input dimension gets at least one exponent > 0
+    fn sample_exponents<R: RngExt>(
+        rng: &mut R,
+        num_terms: usize,
+        input_dim: usize,
+        num_active_inputs_per_term: usize,
+    ) -> Vec<Vec<i32>> {
+        let mut input_dims: Vec<usize> = (0..input_dim).collect();
+        input_dims.shuffle(rng);
+
+        let mut exponents: Vec<Vec<i32>> = input_dims
+            .chunks(num_active_inputs_per_term)
+            .map(|active| {
+                let mut exponents_per_term = vec![0; input_dim];
+                for &idx in active {
+                    exponents_per_term[idx] = rng.random_range(1..5);
+                }
+                exponents_per_term
+            })
+            .collect();
+
+        while exponents.len() < num_terms {
+            let mut exponents_per_term = vec![0; input_dim];
+            for idx in rand::seq::index::sample(rng, input_dim, num_active_inputs_per_term) {
+                exponents_per_term[idx] = rng.random_range(1..5);
+            }
+            exponents.push(exponents_per_term);
+        }
+
+        exponents
+    }
 }
 
 impl Model for Polynomial {
@@ -39,7 +71,7 @@ impl Model for Polynomial {
         for t in &self.terms {
             let mut exp_result = 1.0;
             for (&x_value, &e) in x.iter().zip(t.exponents.iter()) {
-                exp_result *= x_value.powf(e);
+                exp_result *= x_value.powi(e);
             }
             result += t.parameter * exp_result;
         }
@@ -50,20 +82,32 @@ impl Model for Polynomial {
 
 impl RandomModel for Polynomial {
     fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self {
-        let num_terms: usize = rng.random_range(2..10);
+        let min_range = input_dim.min(2);
+        let max_range = input_dim.min(5);
+        let num_active_inputs_per_term = if min_range == max_range {
+            min_range
+        } else {
+            rng.random_range(min_range..max_range)
+        };
+
+        let additional_terms = rng.random_range(1..3);
+        let num_terms = input_dim / num_active_inputs_per_term + additional_terms;
+
         let parameters: Vec<f32> = (0..num_terms)
-            .map(|_| rng.random_range(-10.0..10.0))
+            .map(|_| {
+                let sign = rng.random_range::<f32, _>(-1.0..1.0).signum();
+                let val = rng.random_range(0.5..10.0);
+                sign * val
+            })
             .collect();
 
         let mut terms = Vec::default();
-        for param in parameters {
-            let exponents = (0..input_dim)
-                .map(|_| rng.random_range::<i32, _>(1..5) as f32)
-                .collect();
-
+        let mut exponents =
+            Self::sample_exponents(rng, num_terms, input_dim, num_active_inputs_per_term);
+        for param in parameters.iter() {
             terms.push(PolynomialTerm {
-                parameter: param,
-                exponents,
+                parameter: *param,
+                exponents: exponents.pop().unwrap(),
             });
         }
 
@@ -77,7 +121,9 @@ impl Debug for Polynomial {
         for t in &self.terms {
             write!(f, "{:.2}", t.parameter)?;
             for (i, e) in t.exponents.iter().enumerate() {
-                write!(f, " x_{}^{:.0}", i, e)?;
+                if *e > 0 {
+                    write!(f, " x_{}^{:.0}", i, e)?;
+                }
             }
             write!(f, " + ")?;
         }

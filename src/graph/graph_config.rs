@@ -1,5 +1,6 @@
 use rand::{Rng, RngExt};
 
+#[derive(Debug)]
 pub struct CausalGraphConfig<R: Rng> {
     pub number_of_initial_nodes: usize,
     pub number_of_combined_nodes: usize,

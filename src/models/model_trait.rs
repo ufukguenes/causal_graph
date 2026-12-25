@@ -15,6 +15,8 @@ impl Clone for Box<dyn Model> {
 }
 
 pub trait RandomModel: Model + ModelClone {
+    /// needs to ensure that each input dimensions is used at least once,
+    /// otherwise it can happen that a variable does not depend on one of its parents
     fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self
     where
         Self: Sized;
