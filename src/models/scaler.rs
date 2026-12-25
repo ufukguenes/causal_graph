@@ -1,4 +1,5 @@
 use crate::models::model_trait::{Model, RandomModel};
+use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
 struct Scaler {
@@ -36,7 +37,6 @@ impl Scaler {
     }
 }
 
-#[derive(Debug)]
 pub struct ScaledModel {
     scaler: Scaler,
     model: Box<dyn Model>,
@@ -78,5 +78,16 @@ impl Clone for ScaledModel {
             scaler: self.scaler.clone(),
             model: self.model.clone(),
         }
+    }
+}
+
+impl Debug for ScaledModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(
+            f,
+            "scaled to: shift: {:.2}, scaling: {:.2}",
+            self.scaler.shift, self.scaler.scaling
+        )?;
+        writeln!(f, "{:?}", self.model)
     }
 }
