@@ -17,7 +17,7 @@ use crate::models::model_trait::{Model, Scaler};
 #[derive(Clone)]
 pub struct RandomVariable {
     name: String,
-    intrinsic_data: Vec<f32>,
+    intrinsic_data: Vec<f32>, // todo: should i remove the intrinsic data and distribution? because i can always add a new parent, that makes the graph a bit more explicit
     mean: f32,
     std_dev: f32,
     // only reuse on observational data, do not use for intervention or counterfactual
