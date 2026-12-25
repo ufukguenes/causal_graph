@@ -1,6 +1,6 @@
 use std::fmt::Debug;
 
-use crate::models::model_trait::{Model, Scaler};
+use crate::models::model_trait::{Model, RandomModel};
 use rand::RngExt;
 
 #[derive(Debug, Clone)]
@@ -13,7 +13,6 @@ struct PolynomialTerm {
 pub struct Polynomial {
     terms: Vec<PolynomialTerm>,
     input_dim: usize,
-    scaler: Scaler,
 }
 
 impl Polynomial {
@@ -29,6 +28,27 @@ impl Polynomial {
 }
 
 impl Model for Polynomial {
+    fn get_input_dim(&self) -> usize {
+        self.input_dim
+    }
+
+    fn apply(&self, x: &[f32]) -> f32 {
+        self.assert_dim(x);
+
+        let mut result = 0.0;
+        for t in &self.terms {
+            let mut exp_result = 1.0;
+            for (&x_value, &e) in x.iter().zip(t.exponents.iter()) {
+                exp_result *= x_value.powf(e);
+            }
+            result += t.parameter * exp_result;
+        }
+
+        result
+    }
+}
+
+impl RandomModel for Polynomial {
     fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self {
         let num_terms: usize = rng.random_range(2..10);
         let parameters: Vec<f32> = (0..num_terms)
@@ -47,39 +67,7 @@ impl Model for Polynomial {
             });
         }
 
-        let scaler = Scaler::default();
-        Polynomial {
-            terms,
-            input_dim,
-            scaler,
-        }
-    }
-
-    fn get_input_dim(&self) -> usize {
-        self.input_dim
-    }
-
-    fn _inner_apply(&self, x: &[f32]) -> f32 {
-        self.assert_dim(x);
-
-        let mut result = 0.0;
-        for t in &self.terms {
-            let mut exp_result = 1.0;
-            for (&x_value, &e) in x.iter().zip(t.exponents.iter()) {
-                exp_result *= x_value.powf(e);
-            }
-            result += t.parameter * exp_result;
-        }
-
-        result
-    }
-
-    fn set_scaler(&mut self, scaler: Scaler) {
-        self.scaler = scaler
-    }
-
-    fn get_scaler(&self) -> &Scaler {
-        &self.scaler
+        Polynomial { terms, input_dim }
     }
 }
 

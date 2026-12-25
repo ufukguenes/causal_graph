@@ -3,29 +3,23 @@ use std::fmt::Debug;
 use rand::{Rng, distr::Distribution};
 use rand_distr::Normal;
 
-use crate::models::model_trait::{Model, Scaler};
+use crate::models::{model_trait::Model, scaler::ScaledModel};
 
 // todo: (next) maybe instead of only i.i.d. also get Auto-regressive models to generate data?
 // todo: currently i only support normal distribution, because i didnt want to make it generic
 
-/// If the variable is a root node we draw N samples X ~ P_X, where X is the extrinsic data, its always the exogenous data, if its observable depends on if the node is hidden or not
-/// If the variable is a child of other nodes we draw noise U_X ~ P_U but the extrinsic data is then a function f(U_X, pa_X) with pa_X the extrinsic data from the parents of X
-/// so the child always has non-observable intrinsic data (the exogenous variable) which is never its own node in the graph, but the observable/ endogenous/ extrinsic data is something else
-/// we then draw N samples X ~ P(U_X, pa_X) pa_X being the hidden and observable parents
-/// as we have SEMs we then calculate the extrinsic values by defining x:= f(P(U_X, pa_X)) and inserting the intrinsic noise and the extrinsic values of the parent
+/// If the variable is a root node we draw N extrinsic values from X ~ P_X, where X is the extrinsic data, its always the exogenous data, if its observable depends on if the node is hidden or not
+/// If the variable is a child of other nodes the extrinsic values are defined from the SEM with x := f(pa_X) with pa_X the extrinsic data from the parents of X, if you want it to have its own noise, make sure to add a new root node as parent.
 
 #[derive(Clone)]
 pub struct RandomVariable {
     name: String,
-    intrinsic_data: Vec<f32>, // todo: should i remove the intrinsic data and distribution? because i can always add a new parent, that makes the graph a bit more explicit
-    mean: f32,
-    std_dev: f32,
     // only reuse on observational data, do not use for intervention or counterfactual
     extrinsic_data: Vec<f32>,
     is_hidden: bool,
     // takes the intrinsic data, and the data of the parents to generate the output (if parents change this needs to change as well)
-    model: Option<Box<dyn Model>>,
-    distribution: Normal<f32>,
+    model: Option<ScaledModel>,
+    distribution: Option<Normal<f32>>,
     num_samples: usize,
     num_burn_in_samples: usize,
 }
@@ -39,22 +33,34 @@ impl RandomVariable {
         num_burn_in_samples: usize,
         rng: &mut R,
     ) -> Self {
-        let intrinsic_data: Vec<f32> = distribution
+        let extrinsic_data: Vec<f32> = distribution
             .sample_iter(rng)
             .take(num_burn_in_samples + num_samples)
             .collect();
 
-        let (mean, std_dev) = Scaler::calculate_mean_std_dev(&intrinsic_data);
-
         RandomVariable {
             name: name.to_string(),
-            intrinsic_data: intrinsic_data.clone(),
-            mean,
-            std_dev,
-            extrinsic_data: intrinsic_data,
+            extrinsic_data,
             is_hidden,
             model: None,
-            distribution,
+            distribution: Some(distribution),
+            num_samples,
+            num_burn_in_samples,
+        }
+    }
+
+    pub fn new_with_future_model(
+        name: &str,
+        is_hidden: bool,
+        num_samples: usize,
+        num_burn_in_samples: usize,
+    ) -> Self {
+        RandomVariable {
+            name: name.to_string(),
+            extrinsic_data: Vec::default(),
+            is_hidden,
+            model: None,
+            distribution: None,
             num_samples,
             num_burn_in_samples,
         }
@@ -71,9 +77,9 @@ impl RandomVariable {
     /// assumes parents are always provided in the same order
     /// normalizes and rescales the extrinsic data to have the same mean and std_dev as the intrinsic_data
     /// and updates the models scaler to match
-    pub fn update_model_and_recalculate<M: Model>(
+    pub fn update_model_and_recalculate(
         &mut self,
-        new_model: M,
+        new_model: ScaledModel,
         parents_extrinsic_and_burn_in: &[Vec<f32>],
         time_delays_per_parent: &[usize],
     ) {
@@ -82,37 +88,37 @@ impl RandomVariable {
             "parents do not have the same extrinsic length"
         );
 
-        self.model = Some(Box::new(new_model));
-        self.extrinsic_data = self.calculate_extrinsic_data(
-            parents_extrinsic_and_burn_in,
-            time_delays_per_parent,
-            None,
-        );
+        self.model = Some(new_model);
 
-        let new_scaler = Scaler::new_from_data(&self.extrinsic_data, self.mean, self.std_dev);
+        self.extrinsic_data =
+            self.calculate_extrinsic_data(parents_extrinsic_and_burn_in, time_delays_per_parent);
+        self.model
+            .as_mut()
+            .unwrap()
+            .init_normalizing(&self.extrinsic_data);
 
         // todo: when using auto regressive i need to recalculate extrinsics again completely after setting the scaler
         for x in &mut self.extrinsic_data {
-            *x = new_scaler.scale(*x);
+            *x = self.model.as_ref().unwrap().scale(*x);
         }
-        self.model.as_mut().unwrap().set_scaler(new_scaler);
     }
 
-    pub fn sample_from_intrinsic<R: Rng>(&self, num_samples: usize, rng: &mut R) -> Vec<f32> {
-        self.distribution
-            .sample_iter(rng)
-            .take(num_samples)
-            .collect()
+    pub fn sample_from_distribution<R: Rng>(
+        &self,
+        num_samples: usize,
+        rng: &mut R,
+    ) -> Result<Vec<f32>, String> {
+        match self.distribution {
+            Some(d) => Ok(d.sample_iter(rng).take(num_samples).collect()),
+            None => Err("No distribution has been set".to_string()),
+        }
     }
 
-    pub fn evaluate(&self, intrinsic_sample: f32, parents: &[f32]) -> f32 {
+    pub fn evaluate(&self, parents: &[f32]) -> Result<f32, String> {
+        // todo this needs time step
         match &self.model {
-            Some(m) => {
-                let mut input = vec![intrinsic_sample];
-                input.extend_from_slice(parents);
-                m.apply(&input)
-            }
-            None => intrinsic_sample,
+            Some(m) => Ok(m.apply(parents)),
+            None => Err("No model has been set ".to_string()),
         }
     }
 
@@ -125,7 +131,6 @@ impl RandomVariable {
         &self,
         parents_extrinsic: &[Vec<f32>],
         time_delays_per_parent: &[usize],
-        alternative_intrinsics: Option<&[f32]>,
     ) -> Vec<f32> {
         // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
 
@@ -142,12 +147,7 @@ impl RandomVariable {
                 }
             }
 
-            let intrinsic = match alternative_intrinsics {
-                Some(alt) => alt[t],
-                None => self.intrinsic_data[t],
-            };
-
-            let res = self.evaluate(intrinsic, &input);
+            let res = self.evaluate(&input).unwrap();
 
             extrinsic_data.push(res);
         }
@@ -180,17 +180,13 @@ impl RandomVariable {
     }
 
     /// this sets the model to None
-    /// todo: maybe i dont want to share the intrinsic data and distribution, if i use sample_from_intrinsic for the intervention, its easy to uncover the hidden part
     pub fn to_unknown_node(&self, new_name: &str) -> RandomVariable {
         RandomVariable {
             name: new_name.to_string(),
-            intrinsic_data: self.intrinsic_data.clone(),
-            mean: self.mean,
-            std_dev: self.std_dev,
             extrinsic_data: self.extrinsic_data.clone(),
             is_hidden: self.is_hidden,
             model: None,
-            distribution: self.distribution,
+            distribution: None,
             num_samples: self.num_samples,
             num_burn_in_samples: self.num_burn_in_samples,
         }

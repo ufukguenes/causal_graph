@@ -1,4 +1,4 @@
-use crate::models::model_trait::{Model, Scaler};
+use crate::models::model_trait::{Model, RandomModel};
 use rand::RngExt;
 use std::fmt::Debug;
 
@@ -7,33 +7,14 @@ pub struct LinearModel {
     ms: Vec<f32>,
     b: f32,
     input_dim: usize,
-    scaler: Scaler,
 }
 
 impl Model for LinearModel {
-    fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self {
-        let mut ms = Vec::default();
-        for _ in 0..input_dim {
-            let m = rng.random_range(-10.0..10.0);
-
-            ms.push(m);
-        }
-        let b = rng.random_range(-10.0..10.0);
-
-        let scaler = Scaler::default();
-        LinearModel {
-            ms,
-            b,
-            input_dim,
-            scaler,
-        }
-    }
-
     fn get_input_dim(&self) -> usize {
         self.input_dim
     }
 
-    fn _inner_apply(&self, x: &[f32]) -> f32 {
+    fn apply(&self, x: &[f32]) -> f32 {
         let mut result = 0.0;
 
         assert_eq!(
@@ -50,13 +31,22 @@ impl Model for LinearModel {
 
         result + self.b
     }
+}
 
-    fn set_scaler(&mut self, scaler: Scaler) {
-        self.scaler = scaler
-    }
+impl RandomModel for LinearModel {
+    fn new_random<R: RngExt>(rng: &mut R, input_dim: usize) -> Self
+    where
+        Self: Sized,
+    {
+        let mut ms = Vec::default();
+        for _ in 0..input_dim {
+            let m = rng.random_range(-10.0..10.0);
 
-    fn get_scaler(&self) -> &Scaler {
-        &self.scaler
+            ms.push(m);
+        }
+        let b = rng.random_range(-10.0..10.0);
+
+        LinearModel { ms, b, input_dim }
     }
 }
 

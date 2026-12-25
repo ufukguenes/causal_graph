@@ -5,7 +5,7 @@ use rand_distr::{Normal, uniform::SampleRange};
 use crate::{
     graph::{graph_config::CausalGraphConfig, graph_trait::GenerateGraph},
     influence::Influence,
-    models::model_trait::Model,
+    models::{model_trait::RandomModel, scaler::ScaledModel},
     random_variables::RandomVariable,
 };
 
@@ -33,7 +33,7 @@ pub struct RandomCausalGraph;
 // todo: should i implement d-separation? and should i print the markov factorization and should i print the markov equivalence class?
 
 impl RandomCausalGraph {
-    fn random_node<R: RngExt>(
+    fn random_root_node<R: RngExt>(
         name: &str,
         is_hidden: bool,
         config: &mut CausalGraphConfig<R>,
@@ -54,14 +54,14 @@ impl RandomCausalGraph {
 
 impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
     fn new_initial_node(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable {
-        Self::random_node(name, false, config)
+        Self::random_root_node(name, false, config)
     }
 
-    fn new_combined_node<M: Model>(
+    fn new_combined_node<M: RandomModel>(
         name: &str,
         parents: &[NodeIndex],
         config: &mut CausalGraphConfig<R>,
-    ) -> (RandomVariable, Vec<Influence>, M) {
+    ) -> (RandomVariable, Vec<Influence>, ScaledModel) {
         let time_step_delay = (0..parents.len())
             .map(|_| {
                 (config.min_time_delay..=config.max_time_delay)
@@ -71,15 +71,26 @@ impl<R: RngExt> GenerateGraph<R> for RandomCausalGraph {
             .map(Influence::new)
             .collect::<Vec<_>>();
 
-        let new_var = Self::random_node(name, false, config);
-        let model = M::new_random(&mut config.rng, parents.len() + 1);
+        let mean = (-10.0..10.0).sample_single(&mut config.rng).unwrap();
+        let std_dev = (0.1..5.0).sample_single(&mut config.rng).unwrap();
 
-        (new_var, time_step_delay, model)
+        let model = M::new_random(&mut config.rng, parents.len());
+
+        let scaled_model = ScaledModel::new(model, mean, std_dev);
+
+        let new_var = RandomVariable::new_with_future_model(
+            name,
+            false,
+            config.time_steps,
+            config.number_of_burn_in_samples,
+        );
+
+        (new_var, time_step_delay, scaled_model)
     }
 
     fn new_hidden_confounder_node(name: &str, config: &mut CausalGraphConfig<R>) -> RandomVariable {
         // todo: do i want something different here
-        Self::random_node(name, true, config)
+        Self::random_root_node(name, true, config)
     }
 
     fn sample_new_parents(

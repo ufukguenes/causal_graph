@@ -7,7 +7,10 @@ use crate::{
         queries::{Interventions, QueryResult, QueryType, QueryValue},
     },
     influence::Influence,
-    models::model_trait::Model,
+    models::{
+        model_trait::{Model, RandomModel},
+        scaler::ScaledModel,
+    },
     random_variables::RandomVariable,
 };
 use petgraph::{
@@ -18,18 +21,18 @@ use petgraph::{
 };
 use rand::{Rng, RngExt};
 
-pub struct ParentUpdate<M: Model> {
+pub struct ParentUpdate {
     pub parent_indices: Vec<NodeIndex>,
     pub edge_weights: Vec<Influence>,
     pub child_index: NodeIndex,
-    pub new_model: M,
+    pub new_model: ScaledModel,
 }
 
-impl<M: Model> ParentUpdate<M> {
+impl ParentUpdate {
     pub fn validate(&self) -> bool {
         !(!self.parent_indices.is_sorted()
             || self.parent_indices.len() != self.edge_weights.len()
-            || self.parent_indices.len() + 1 != self.new_model.get_input_dim())
+            || self.parent_indices.len() != self.new_model.get_input_dim())
     }
 }
 
@@ -45,7 +48,7 @@ impl CausalGraph {
         }
     }
 
-    pub fn generate_graph<R: RngExt, CombinedModel: Model, G: GenerateGraph<R>>(
+    pub fn generate_graph<R: RngExt, CombinedModel: RandomModel, G: GenerateGraph<R>>(
         config: &mut CausalGraphConfig<R>,
     ) -> Self {
         config.validate().unwrap();
@@ -88,7 +91,9 @@ impl CausalGraph {
         format!("{:?}", dot_graph)
     }
 
-    pub fn update_parents<M: Model>(&mut self, update: ParentUpdate<M>) -> Vec<EdgeIndex> {
+    pub fn update_parents(&mut self, update: ParentUpdate) -> Vec<EdgeIndex> {
+        // todo should these delete old parent edges?
+
         assert!(update.validate(), "update not valid");
 
         let mut new_idxs = Vec::default();
@@ -146,7 +151,7 @@ impl CausalGraph {
         &self,
         node_idx: NodeIndex,
         interventions: &Interventions,
-        resample_intrinsics_from: &mut Option<&mut R>,
+        resample_root_nodes_from_rng: &mut Option<&mut R>,
         cache: &mut QueryResult,
     ) {
         let node_weight = self.graph.node_weight(node_idx).unwrap();
@@ -160,10 +165,12 @@ impl CausalGraph {
                 .collect::<Vec<_>>();
 
             let mut updated_extrinsics = if parent_indices.is_empty() {
-                match resample_intrinsics_from {
+                match resample_root_nodes_from_rng {
                     Some(rng) => {
                         let num_samples = node_weight.total_samples();
-                        node_weight.sample_from_intrinsic(num_samples, *rng)
+                        node_weight
+                            .sample_from_distribution(num_samples, *rng)
+                            .unwrap()
                     }
                     None => node_weight.get_burn_in_and_extrinsic_data().to_vec(),
                 }
@@ -173,7 +180,7 @@ impl CausalGraph {
                     self.re_evaluate_recursive(
                         *parent_idx,
                         interventions,
-                        resample_intrinsics_from,
+                        resample_root_nodes_from_rng,
                         cache,
                     );
                     let query_value = cache.variables.get(parent_idx).unwrap();
@@ -191,16 +198,7 @@ impl CausalGraph {
                     time_delays_per_parent.push(e.get_time_step_delay());
                 }
 
-                let alternative_intrinsics = resample_intrinsics_from.as_mut().map(|rng| {
-                    let num_samples = node_weight.total_samples();
-                    node_weight.sample_from_intrinsic(num_samples, rng)
-                });
-
-                node_weight.calculate_extrinsic_data(
-                    &parent_extrinsics,
-                    &time_delays_per_parent,
-                    alternative_intrinsics.as_deref(),
-                )
+                node_weight.calculate_extrinsic_data(&parent_extrinsics, &time_delays_per_parent)
             };
 
             let interventions_for_this_node = interventions.0.get(&node_idx);
