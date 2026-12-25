@@ -1,3 +1,4 @@
+pub mod algorithms;
 pub mod graph;
 pub mod influence;
 pub mod models;
