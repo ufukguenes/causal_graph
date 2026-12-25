@@ -14,6 +14,10 @@ pub struct RandomCausalGraph;
 // regarding time
 // todo: (next) all effects are only depended on the a specific time step, maybe we want a window that is adjustable per variable? but we do have time delay for now
 // todo: regarding DAG, i dont even allow feedback over time like X(t_0)-> Y(t_1) -> X(t_2) i only have X(t_0..t_n) -> Y(t_i..T_N) where i is the delay
+// todo: instead of having time within each node, would it be easier to create a new node for each time step (loop unrolling)
+// and generate the graph with edges like t_1-> (t_2, t_3 ... t_n), t_2-> (t_3, t_4 ... t_n)
+// that adds a lot of nodes and edges, which would make causal discovery way more expensive
+// but it also would have way less assumptions about the the structure of the node
 
 // regarding Models:
 // todo: the models (linear and polynomial) and random variables have fixed possible parameters, maybe we want to allow sampling from a customizable range
