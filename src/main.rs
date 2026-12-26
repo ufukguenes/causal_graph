@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use causal_graph::{
-    algorithms::statistical_independence::kci::kernel_conditional_independence,
+    algorithms::statistical_independence::kci::unconditional_kernel_conditional_independence,
     graph::{
         causal_graph::CausalGraph, graph_config::CausalGraphConfig, random_graph::RandomCausalGraph,
     },
@@ -36,7 +36,7 @@ fn main() {
 
         let t = Instant::now();
 
-        let (t_ui, p_value) = kernel_conditional_independence(
+        let (t_ui, p_value) = unconditional_kernel_conditional_independence(
             x.get_extrinsic_data(),
             y.get_extrinsic_data(),
             1000,

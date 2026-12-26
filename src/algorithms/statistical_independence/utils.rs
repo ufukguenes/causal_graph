@@ -1,28 +1,21 @@
+use faer::Mat;
 use std::ops::Div;
 
-pub fn vector_rbf(x: &[f32], y: &[f32], squared_bandwidth: f32) -> Vec<f32> {
-    let mut res = Vec::default();
-    for (a, b) in x.iter().zip(y.iter()) {
-        res.push(rbf(*a, *b, squared_bandwidth));
-    }
-    res
+pub fn rbf(squared_distance: f32, squared_bandwidth: f32) -> f32 {
+    squared_distance.div(-2.0 * squared_bandwidth).exp()
 }
 
-pub fn rbf(x: f32, y: f32, squared_bandwidth: f32) -> f32 {
-    euclidean_distance(x, y)
-        .powi(2)
-        .div(-2.0 * squared_bandwidth)
-        .exp()
+/// Squared Euclidean distance between rows i and j
+pub fn squared_distance(x: &Mat<f32>, i: usize, j: usize) -> f32 {
+    (0..x.ncols())
+        .map(|c| (x[(i, c)] - x[(j, c)]).powi(2))
+        .sum()
 }
 
-pub fn euclidean_distance(x: f32, y: f32) -> f32 {
-    (x - y).abs()
-}
-
-pub fn median_heuristic(x: &[f32]) -> f32 {
-    let n = x.len();
+pub fn median_heuristic(x: &Mat<f32>) -> f32 {
+    let n = x.nrows();
     let mut d: Vec<f32> = (0..n)
-        .flat_map(|i| (i + 1..n).map(move |j| (x[i] - x[j]).powi(2)))
+        .flat_map(|i| (i + 1..n).map(move |j| squared_distance(x, i, j).sqrt()))
         .collect();
 
     if d.is_empty() {
@@ -38,4 +31,17 @@ pub fn median_heuristic(x: &[f32]) -> f32 {
     };
 
     if median > 0.0 { median } else { 1.0 }
+}
+
+/// Concatenates the columns of x and z: (n × dx, n × dz) -> n × (dx + dz)
+pub fn stack(x: &Mat<f32>, z: &Mat<f32>) -> Mat<f32> {
+    assert_eq!(x.nrows(), z.nrows());
+
+    Mat::from_fn(x.nrows(), x.ncols() + z.ncols(), |i, c| {
+        if c < x.ncols() {
+            x[(i, c)]
+        } else {
+            z[(i, c - x.ncols())]
+        }
+    })
 }
