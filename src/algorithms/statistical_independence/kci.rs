@@ -1,10 +1,8 @@
-use std::ops::Mul;
-
 use crate::algorithms::statistical_independence::utils::{
     median_heuristic, rbf, squared_distance, stack,
 };
 use faer::linalg::solvers::DenseSolveCore;
-use faer::{Mat, MatRef, Row, Scale, Side};
+use faer::{Mat, Scale, Side};
 use rand::{SeedableRng, rngs::StdRng};
 use rand_distr::num_traits::Pow;
 use rand_distr::{ChiSquared, Distribution};
