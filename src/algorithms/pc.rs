@@ -1,5 +1,9 @@
 use itertools::Itertools;
-use petgraph::{Graph, Undirected, dot::Dot};
+use petgraph::{
+    Directed, Graph,
+    dot::{Config, Dot},
+    graph::NodeIndex,
+};
 
 use crate::{
     algorithms::statistical_independence::{
@@ -14,7 +18,7 @@ use crate::{
 
 /// todo: write down assumptions; if graph has edges, should i assume they are required?
 pub fn pc(causal_graph: CausalGraph) {
-    let mut result_graph: Graph<(&str, Vec<f32>), (), Undirected> = Graph::new_undirected();
+    let mut result_graph: Graph<(&str, Vec<f32>), (), Directed> = Graph::new();
 
     for idx in causal_graph.graph().node_indices() {
         let og_node = causal_graph.graph().node_weight(idx).unwrap();
@@ -27,6 +31,7 @@ pub fn pc(causal_graph: CausalGraph) {
                 continue;
             }
             result_graph.add_edge(a_idx, b_idx, ());
+            result_graph.add_edge(b_idx, a_idx, ());
         }
     }
 
@@ -79,21 +84,35 @@ pub fn pc(causal_graph: CausalGraph) {
             };
 
             if independent {
-                let edge = result_graph.find_edge(a, b).unwrap();
-                result_graph.remove_edge(edge);
+                remove_both_edges(&mut result_graph, a, b);
             }
-        }
-        if break_early {
-            break;
         }
 
         let dot_graph = Dot::with_attr_getters(
             &result_graph,
-            &[],
+            &[Config::NodeNoLabel, Config::EdgeNoLabel],
             &|_, _| String::new(),
             &|_, (_, weight)| format!(r#"label = "{}""#, weight.0),
         );
-        let dot_string = format!("{:?}", dot_graph);
+
+        let dot_string = format!("{:#?}", dot_graph);
         std::fs::write("pc_graph.dot", dot_string).unwrap();
+
+        if break_early {
+            println!("break early");
+            break;
+        }
     }
+}
+
+fn remove_both_edges<N, E>(graph: &mut Graph<N, E>, node_a: NodeIndex, node_b: NodeIndex) {
+    remove_single_edge(graph, node_a, node_b);
+    remove_single_edge(graph, node_b, node_a);
+}
+
+fn remove_single_edge<N, E>(graph: &mut Graph<N, E>, node_a: NodeIndex, node_b: NodeIndex) {
+    let edge = graph.find_edge(node_a, node_b);
+    if let Some(e) = edge {
+        graph.remove_edge(e);
+    };
 }
