@@ -198,7 +198,15 @@ impl Debug for RandomVariable {
         writeln!(f, "{}", self.name)?;
         match &self.model {
             Some(m) => Debug::fmt(m, f),
-            None => f.write_str("none"),
+            None => match self.distribution {
+                Some(d) => writeln!(
+                    f,
+                    "distribution mean {:.2}, std_dev {:.2}",
+                    d.mean(),
+                    d.std_dev()
+                ),
+                None => f.write_str("unknown"),
+            },
         }
     }
 }

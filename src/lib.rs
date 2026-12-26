@@ -6,12 +6,8 @@ pub mod random_variables;
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::HashMap, sync::LazyLock};
-
-    use petgraph::graph::NodeIndex;
-    use rand::{SeedableRng, rngs::StdRng};
-
     use crate::{
+        algorithms::statistical_independence::kci::kernel_conditional_independence,
         graph::{
             causal_graph::CausalGraph,
             graph_config::CausalGraphConfig,
@@ -20,6 +16,9 @@ mod tests {
         },
         models::polynomial::Polynomial,
     };
+    use petgraph::graph::NodeIndex;
+    use rand::{SeedableRng, rngs::StdRng};
+    use std::{collections::HashMap, sync::LazyLock};
 
     static GRAPH: LazyLock<CausalGraph> = LazyLock::new(test_graph);
 
@@ -29,9 +28,9 @@ mod tests {
             number_of_combined_nodes: 10,
             number_of_hidden_confounders: 2,
             max_number_of_parents: 2,
-            time_steps: 10,
-            min_time_delay: 1,
-            max_time_delay: 5,
+            time_steps: 1000,
+            min_time_delay: 0,
+            max_time_delay: 0,
             rng: StdRng::seed_from_u64(42),
             number_of_burn_in_samples: 100,
         };
@@ -77,7 +76,7 @@ mod tests {
 
         let result = GRAPH.run_query(&mut query);
 
-        println!("{:?}", result);
+        //println!("{:?}", result);
         assert!(true)
     }
 
@@ -95,7 +94,23 @@ mod tests {
 
         let result = GRAPH.run_query(&mut query);
 
-        println!("{:?}", result);
+        //println!("{:?}", result);
+        assert!(true)
+    }
+
+    #[test]
+    fn kci_graph() {
+        let x = GRAPH.graph().node_weight(NodeIndex::new(0)).unwrap();
+        let y = GRAPH.graph().node_weight(NodeIndex::new(1)).unwrap();
+
+        let (t_ui, asymp_t_ui) = kernel_conditional_independence(
+            x.get_extrinsic_data(),
+            y.get_extrinsic_data(),
+            1000,
+            true,
+        );
+
+        println!("tui: {} asymp_t_ui: {}", t_ui, asymp_t_ui);
         assert!(true)
     }
 }
