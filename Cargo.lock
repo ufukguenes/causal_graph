@@ -82,6 +82,7 @@ name = "causal_graph"
 version = "0.1.0"
 dependencies = [
  "faer",
+ "itertools",
  "petgraph",
  "rand 0.10.5",
  "rand_distr 0.6.0",
@@ -591,6 +592,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 1.0.109",
+]
+
+[[package]]
+name = "itertools"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
+dependencies = [
+ "either",
 ]
 
 [[package]]

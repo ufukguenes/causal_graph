@@ -1,12 +1,15 @@
 use std::time::Instant;
 
 use causal_graph::{
-    algorithms::statistical_independence::{
-        kci::{
-            DistributionType, kernel_conditional_independence,
-            unconditional_kernel_conditional_independence,
+    algorithms::{
+        pc::pc,
+        statistical_independence::{
+            kci::{
+                DistributionType, kernel_conditional_independence,
+                unconditional_kernel_conditional_independence,
+            },
+            utils::normalize,
         },
-        utils::normalize,
     },
     graph::{
         causal_graph::CausalGraph, graph_config::CausalGraphConfig, random_graph::RandomCausalGraph,
@@ -31,6 +34,9 @@ fn main() {
     let graph = CausalGraph::generate_graph::<_, Polynomial, RandomCausalGraph>(&mut config);
     let dot_string = graph.to_dot();
     std::fs::write("graph.dot", dot_string).unwrap();
+
+    pc(graph);
+    return;
 
     let x_idx = NodeIndex::new(0);
 
