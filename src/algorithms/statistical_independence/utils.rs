@@ -45,3 +45,21 @@ pub fn stack(x: &Mat<f32>, z: &Mat<f32>) -> Mat<f32> {
         }
     })
 }
+
+pub fn normalize(data: &[f32]) -> Vec<f32> {
+    let (mean, std_dev) = calculate_mean_std_dev(data);
+    let mut res = Vec::default();
+    for x in data {
+        res.push(x - mean / std_dev);
+    }
+
+    res
+}
+
+pub fn calculate_mean_std_dev(data: &[f32]) -> (f32, f32) {
+    let mean: f32 = data.iter().sum::<f32>() / data.len() as f32;
+    let var: f32 = data.iter().map(|v: &f32| (v - mean).powf(2.0)).sum::<f32>() / data.len() as f32;
+    let std_dev: f32 = var.sqrt().max(1e-8);
+
+    (mean, std_dev)
+}

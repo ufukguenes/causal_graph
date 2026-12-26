@@ -1,4 +1,7 @@
-use crate::models::model_trait::{Model, RandomModel};
+use crate::{
+    algorithms::statistical_independence::utils::calculate_mean_std_dev,
+    models::model_trait::{Model, RandomModel},
+};
 use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
@@ -26,15 +29,6 @@ impl Scaler {
     fn affine_transform(&self, x: f32) -> f32 {
         self.scaling * x + self.shift
     }
-
-    pub fn calculate_mean_std_dev(data: &[f32]) -> (f32, f32) {
-        let mean: f32 = data.iter().sum::<f32>() / data.len() as f32;
-        let var: f32 =
-            data.iter().map(|v: &f32| (v - mean).powf(2.0)).sum::<f32>() / data.len() as f32;
-        let std_dev: f32 = var.sqrt().max(1e-8);
-
-        (mean, std_dev)
-    }
 }
 
 pub struct ScaledModel {
@@ -51,7 +45,7 @@ impl ScaledModel {
         }
     }
     pub fn init_normalizing(&mut self, x: &[f32]) {
-        let (mean, std_dev) = Scaler::calculate_mean_std_dev(x);
+        let (mean, std_dev) = calculate_mean_std_dev(x);
         self.scaler.mean = mean;
         self.scaler.std_dev = std_dev;
     }

@@ -155,11 +155,12 @@ pub fn unconditional_asymptotical_distribution(
     }
 
     let n_squared = n.pow(2) as f32;
-    let weights_iter = ev_kx
+    let weights = ev_kx
         .iter()
-        .flat_map(|&a| ev_ky.iter().map(move |b| a * b / n_squared));
+        .flat_map(|&a| ev_ky.iter().map(move |b| a * b / n_squared))
+        .collect();
 
-    sample_p_value(t_ui, weights_iter, sample_size)
+    sample_p_value(t_ui, weights, sample_size)
 }
 
 pub fn conditional_asymptotic_distribution(
@@ -175,24 +176,19 @@ pub fn conditional_asymptotic_distribution(
         ev = filter_eigenvalues(&ev);
     }
 
-    let weights_iter = ev.iter().map(|&a| (1.0 / n as f32) * a);
+    let weights = ev.iter().map(|&a| (1.0 / n as f32) * a).collect();
 
-    sample_p_value(t_ci, weights_iter, sample_size)
+    sample_p_value(t_ci, weights, sample_size)
 }
 
-pub fn sample_p_value(
-    threshold: f32,
-    weights_iter: impl Iterator<Item = f32>,
-    sample_size: usize,
-) -> f32 {
-    let rng = StdRng::seed_from_u64(42);
-    let mut chi_2_iter = ChiSquared::new(1.0).unwrap().sample_iter(rng);
-    let mut samples_iter = weights_iter.map(|w| w * chi_2_iter.next().unwrap());
+pub fn sample_p_value(threshold: f32, weights: Vec<f32>, sample_size: usize) -> f32 {
+    let mut rng = StdRng::seed_from_u64(42);
+    let chi_2 = ChiSquared::new(1.0).unwrap();
 
     let mut exceed_null_sample = 0;
 
     for _ in 0..sample_size {
-        let null_sample: f32 = samples_iter.next().unwrap();
+        let null_sample: f32 = weights.iter().map(|w| w * chi_2.sample(&mut rng)).sum();
         if null_sample >= threshold {
             exceed_null_sample += 1;
         }
@@ -207,9 +203,10 @@ pub fn approximate_distribution(
     variance_of_the_asymptotical_distr: f32,
 ) -> f32 {
     let k = expected_value_of_the_asymptotical_distr.pow(2) / variance_of_the_asymptotical_distr;
-    let theta = variance_of_the_asymptotical_distr / expected_value_of_the_asymptotical_distr;
+    // let theta = variance_of_the_asymptotical_distr / expected_value_of_the_asymptotical_distr;
+    let rate = expected_value_of_the_asymptotical_distr / variance_of_the_asymptotical_distr;
 
-    let distr = Gamma::new(k as f64, theta as f64).unwrap();
+    let distr = Gamma::new(k as f64, rate as f64).unwrap();
 
     distr.sf(x as f64) as f32
 }

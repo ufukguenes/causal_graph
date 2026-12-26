@@ -1,9 +1,12 @@
 use std::time::Instant;
 
 use causal_graph::{
-    algorithms::statistical_independence::kci::{
-        DistributionType, kernel_conditional_independence,
-        unconditional_kernel_conditional_independence,
+    algorithms::statistical_independence::{
+        kci::{
+            DistributionType, kernel_conditional_independence,
+            unconditional_kernel_conditional_independence,
+        },
+        utils::normalize,
     },
     graph::{
         causal_graph::CausalGraph, graph_config::CausalGraphConfig, random_graph::RandomCausalGraph,
@@ -30,37 +33,34 @@ fn main() {
     std::fs::write("graph.dot", dot_string).unwrap();
 
     let x_idx = NodeIndex::new(0);
-    let z_idx = NodeIndex::new(1);
 
     let x = graph.graph().node_weight(x_idx).unwrap();
-    let z = graph.graph().node_weight(z_idx).unwrap();
+    let norm_x = normalize(x.get_extrinsic_data());
 
-    for i in 2..17 {
+    let mut dependent_idxs = Vec::default();
+    let mut independent_idxs = Vec::default();
+
+    for i in 1..17 {
         let y_idx = NodeIndex::new(i);
         let y = graph.graph().node_weight(y_idx).unwrap();
 
         let t = Instant::now();
+        let norm_y = normalize(y.get_extrinsic_data());
 
         let (t_ui, ui_p_value) = unconditional_kernel_conditional_independence(
-            x.get_extrinsic_data(),
-            y.get_extrinsic_data(),
-            DistributionType::Asymptotical { sample_size: 5000 },
-            true,
-        );
-
-        let (t_ci, ci_p_value) = kernel_conditional_independence(
-            x.get_extrinsic_data(),
-            y.get_extrinsic_data(),
-            &[z.get_extrinsic_data()],
+            &norm_x,
+            &norm_y,
             DistributionType::Asymptotical { sample_size: 5000 },
             true,
         );
 
         let duration = Instant::now() - t;
         let result_str = if ui_p_value < 0.05 {
-            "ACCEPT independence"
+            dependent_idxs.push(y_idx);
+            "REJECTED independence"
         } else {
-            "reject independence"
+            independent_idxs.push(y_idx);
+            "accepted independence"
         };
 
         let has_edge = if graph.graph().edges_connecting(x_idx, y_idx).count() > 0 {
@@ -70,15 +70,58 @@ fn main() {
         };
 
         println!(
-            "{has_edge}, {result_str}, {}-{} tui: {:.2} p_value: {:.3}, | Z {} -> tci: {:.2} p_value: {:.3} in {}ms",
+            "{has_edge}, {result_str}, {}-{} tui: {:.2} p_value: {:.3}  in {}ms",
             x.get_name(),
             y.get_name(),
             t_ui,
             ui_p_value,
-            z.get_name(),
-            t_ci,
-            ci_p_value,
             duration.as_millis()
         );
+    }
+
+    println!();
+    println!(" test conditional dependent ");
+    test_conditional(&graph, x.get_name(), &norm_x, dependent_idxs);
+
+    println!();
+    println!(" test conditional independent ");
+    test_conditional(&graph, x.get_name(), &norm_x, independent_idxs);
+}
+
+fn test_conditional(graph: &CausalGraph, x_name: &str, norm_x: &[f32], idx_vec: Vec<NodeIndex>) {
+    for i in 0..idx_vec.len() {
+        for k in (i + 1)..idx_vec.len() {
+            let a = graph.graph().node_weight(idx_vec[i]).unwrap();
+            let b = graph.graph().node_weight(idx_vec[k]).unwrap();
+            let t = Instant::now();
+
+            let norm_a = normalize(a.get_extrinsic_data());
+            let norm_b = normalize(b.get_extrinsic_data());
+
+            let (t_ci, ci_p_value) = kernel_conditional_independence(
+                &norm_a,
+                &norm_b,
+                &[norm_x],
+                DistributionType::Asymptotical { sample_size: 5000 },
+                true,
+            );
+
+            let duration = Instant::now() - t;
+            let result_str = if ci_p_value < 0.05 {
+                "REJECTED independence"
+            } else {
+                "accepted independence"
+            };
+
+            println!(
+                "{result_str}: {} -- {} | {} : tci: {:.2} p_value: {:.3}  in {}ms",
+                a.get_name(),
+                b.get_name(),
+                x_name,
+                t_ci,
+                ci_p_value,
+                duration.as_millis()
+            );
+        }
     }
 }
