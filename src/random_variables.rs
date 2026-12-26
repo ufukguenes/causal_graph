@@ -132,8 +132,6 @@ impl RandomVariable {
         parents_extrinsic: &[Vec<f32>],
         time_delays_per_parent: &[usize],
     ) -> Vec<f32> {
-        // todo should i just add the intrinsic data? if i don't want it, i can always set it to 0 ?
-
         // todo is it correct that when i use this for interventions, i dont use the intervened value if the delay is not yet passed
         let mut extrinsic_data: Vec<f32> = Vec::default();
         for t in 0..self.total_samples() {

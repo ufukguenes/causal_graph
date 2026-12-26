@@ -18,6 +18,7 @@ use petgraph::{
     algo::is_cyclic_directed,
     dot::Dot,
     graph::{DiGraph, EdgeIndex, NodeIndex},
+    visit::EdgeRef,
 };
 use rand::{Rng, RngExt};
 
@@ -91,6 +92,7 @@ impl CausalGraph {
         format!("{:?}", dot_graph)
     }
 
+    /// deletes all edges incoming to the child and adds the new edges in the update
     pub fn update_parents(&mut self, update: ParentUpdate) -> Vec<EdgeIndex> {
         // todo should these delete old parent edges?
 
@@ -113,6 +115,14 @@ impl CausalGraph {
             &parents_extrinsic_data,
             &time_delays_per_parent,
         );
+
+        let old_edges = self
+            .graph
+            .edges_directed(update.child_index, Direction::Incoming)
+            .map(|e| e.id())
+            .collect::<Vec<_>>();
+
+        self.remove_edges_stable(&old_edges);
 
         for (p, w) in update.parent_indices.iter().zip(update.edge_weights) {
             let idx = self.graph.update_edge(*p, update.child_index, w);
@@ -266,6 +276,14 @@ impl CausalGraph {
 
     pub fn add_node(&mut self, node: RandomVariable) -> NodeIndex {
         self.graph.add_node(node)
+    }
+
+    pub fn remove_edges_stable(&mut self, edge_idxs: &[EdgeIndex]) {
+        for e in edge_idxs {
+            let (a, b) = self.graph.edge_endpoints(*e).unwrap();
+            let remove_idx = self.graph.find_edge(a, b).unwrap();
+            self.graph.remove_edge(remove_idx);
+        }
     }
 }
 
