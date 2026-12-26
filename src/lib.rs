@@ -7,7 +7,9 @@ pub mod random_variables;
 #[cfg(test)]
 mod tests {
     use crate::{
-        algorithms::statistical_independence::kci::unconditional_kernel_conditional_independence,
+        algorithms::statistical_independence::kci::{
+            DistributionType, unconditional_kernel_conditional_independence,
+        },
         graph::{
             causal_graph::CausalGraph,
             graph_config::CausalGraphConfig,
@@ -106,7 +108,7 @@ mod tests {
         let (t_ui, asymp_t_ui) = unconditional_kernel_conditional_independence(
             x.get_extrinsic_data(),
             y.get_extrinsic_data(),
-            1000,
+            DistributionType::Asymptotical { sample_size: 5000 },
             true,
         );
 
