@@ -1,5 +1,6 @@
-use std::{collections::HashMap, f64::consts::E};
+use std::collections::HashMap;
 
+use indicatif::ProgressBar;
 use itertools::Itertools;
 use petgraph::{
     Directed, Direction, Graph,
@@ -42,13 +43,18 @@ pub fn pc(causal_graph: CausalGraph) {
     for set_size in 0..5 {
         // todo set to 0.. and hope break early stops at some point
         let mut break_early = true;
+        println!("check set of size {}", set_size);
 
         let edges: Vec<_> = result_graph
             .edge_indices()
             .map(|e| result_graph.edge_endpoints(e).unwrap())
             .collect();
 
+        let total_size = edges.len();
+        let pb = ProgressBar::new(total_size as u64);
+
         for (a, b) in edges {
+            pb.inc(1);
             if !result_graph.contains_edge(a, b) {
                 continue;
             }
@@ -108,7 +114,7 @@ pub fn pc(causal_graph: CausalGraph) {
                 }
             }
         }
-
+        pb.finish();
         to_dot(&result_graph);
 
         if break_early {
