@@ -43,7 +43,6 @@ pub fn pc(causal_graph: CausalGraph) {
         // todo set to 0.. and hope break early stops at some point
         let mut break_early = true;
 
-        println!("checking set size {}", set_size);
         let edges: Vec<_> = result_graph
             .edge_indices()
             .map(|e| result_graph.edge_endpoints(e).unwrap())
@@ -108,8 +107,6 @@ pub fn pc(causal_graph: CausalGraph) {
                     );
                 }
             }
-
-            println!("sep size: {}", separating_sets.values.len())
         }
 
         to_dot(&result_graph);
@@ -167,12 +164,6 @@ fn orient_v_structures<N, E>(graph: &mut Graph<N, E>, separating_sets: &Separati
                 && !separating_sets.are_separated_by(a_idx, b_idx, z_idx);
 
             if is_candidate {
-                println!(
-                    "{} - {} | {} is candidate",
-                    a_idx.index(),
-                    b_idx.index(),
-                    z_idx.index()
-                );
                 remove_edges.push((z_idx, a_idx));
                 remove_edges.push((z_idx, b_idx));
             }
