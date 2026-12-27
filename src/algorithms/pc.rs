@@ -38,7 +38,7 @@ pub fn pc(causal_graph: CausalGraph) {
         }
     }
 
-    let mut seperating_sets = SeparatingSets::default();
+    let mut separating_sets = SeparatingSets::default();
     for set_size in 0..5 {
         // todo set to 0.. and hope break early stops at some point
         let mut break_early = true;
@@ -101,7 +101,7 @@ pub fn pc(causal_graph: CausalGraph) {
                 remove_both_edges(&mut result_graph, a, b);
 
                 if let Some(s) = sep_set {
-                    seperating_sets.update_set(
+                    separating_sets.update_set(
                         a,
                         b,
                         s.iter().map(|n| NodeIndex::new(n.index())).collect(),
@@ -109,7 +109,7 @@ pub fn pc(causal_graph: CausalGraph) {
                 }
             }
 
-            println!("sep size: {}", seperating_sets.values.len())
+            println!("sep size: {}", separating_sets.values.len())
         }
 
         to_dot(&result_graph);
@@ -120,7 +120,8 @@ pub fn pc(causal_graph: CausalGraph) {
         }
     }
 
-    apply_meek_rules(&mut result_graph, &seperating_sets);
+    orient_v_structures(&mut result_graph, &separating_sets);
+    apply_meek_rules(&mut result_graph);
 
     to_dot(&result_graph);
 }
@@ -147,68 +148,6 @@ fn remove_single_edge<N, E>(graph: &mut Graph<N, E>, node_a: NodeIndex, node_b: 
     if let Some(e) = edge {
         graph.remove_edge(e);
     };
-}
-
-fn apply_meek_rules<N, E>(graph: &mut Graph<N, E>, separating_sets: &SeparatingSets) -> usize {
-    orient_v_structures(graph, separating_sets);
-    let mut delete_edges = Vec::default();
-    for z_idx in graph.node_indices() {
-        let neigh = graph.edges_directed(z_idx, Direction::Incoming);
-        let combis = neigh.combinations(2);
-
-        for test_parents in combis {
-            let (a_idx, _) = graph.edge_endpoints(test_parents[0].id()).unwrap();
-            let (b_idx, _) = graph.edge_endpoints(test_parents[1].id()).unwrap();
-
-            // meek one:
-            let is_candidate = graph.edges_connecting(a_idx, b_idx).count() == 0
-                && graph.edges_connecting(b_idx, a_idx).count() == 0;
-
-            let z_to_a = has_double_edge(graph, z_idx, a_idx);
-            let z_to_b = has_double_edge(graph, z_idx, b_idx);
-
-            if is_candidate {
-                if z_to_a && !z_to_b {
-                    delete_edges.push((a_idx, z_idx)); // b -> z - a becomes z -> a
-                } else if z_to_b && !z_to_a {
-                    delete_edges.push((b_idx, z_idx)); // a -> z - b becomes z -> b
-                }
-            }
-
-            // meek two: Avoid introducing cycles
-            if graph.contains_edge(a_idx, b_idx)
-                && !graph.contains_edge(b_idx, a_idx)
-                && !graph.contains_edge(z_idx, b_idx)
-                && z_to_a
-            {
-                delete_edges.push((z_idx, a_idx));
-            } else if graph.contains_edge(b_idx, a_idx)
-                && !graph.contains_edge(a_idx, b_idx)
-                && !graph.contains_edge(z_idx, a_idx)
-                && z_to_b
-            {
-                delete_edges.push((z_idx, b_idx));
-            }
-        }
-
-        // meek three: avoid introducing new v-structures indirectly
-        let neigh = graph.edges_directed(z_idx, Direction::Incoming);
-        let combis = neigh.combinations(3);
-    }
-
-    let deleted_count = delete_edges.len();
-
-    for (z, parent) in delete_edges {
-        if graph.contains_edge(parent, z) {
-            remove_single_edge(graph, z, parent);
-        }
-    }
-
-    if deleted_count > 0 {
-        apply_meek_rules(graph, separating_sets)
-    } else {
-        0
-    }
 }
 
 // a -> z <- b
@@ -286,4 +225,41 @@ impl SeparatingSets {
             None => false,
         }
     }
+}
+
+fn apply_meek_rules<N, E>(g: &mut Graph<N, E>) {
+    loop {
+        let next = g
+            .edge_indices()
+            .filter_map(|e| g.edge_endpoints(e))
+            .find(|&(a, b)| has_double_edge(g, a, b) && should_orient(g, a, b));
+
+        match next {
+            Some((a, b)) => remove_single_edge(g, b, a), // leaves a -> b
+            None => break,
+        }
+    }
+}
+
+/// Should the undirected edge a - b become a -> b?
+fn should_orient<N, E>(g: &Graph<N, E>, a: NodeIndex, b: NodeIndex) -> bool {
+    let directed = |x, y| g.contains_edge(x, y) && !g.contains_edge(y, x);
+    let adjacent = |x, y| g.contains_edge(x, y) || g.contains_edge(y, x);
+
+    // R1: c -> a - b, with c and b non-adjacent
+    let r1 = g.node_indices().any(|c| directed(c, a) && !adjacent(c, b));
+    // R2: a -> c -> b
+    let r2 = g.node_indices().any(|c| directed(a, c) && directed(c, b));
+    // R3: a - c -> b and a - d -> b, with c and d non-adjacent
+    let r3 = g
+        .node_indices()
+        .filter(|&c| has_double_edge(g, a, c) && directed(c, b))
+        .array_combinations::<2>()
+        .any(|v: [NodeIndex; _]| {
+            let c = v[0];
+            let d = v[1];
+            !adjacent(c, d)
+        });
+
+    r1 || r2 || r3
 }
